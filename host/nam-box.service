@@ -10,7 +10,7 @@ StateDirectory=nam-box
 EnvironmentFile=-/etc/default/nam-box
 # Hold the processor at full speed. Waking it up mid-note causes dropouts.
 ExecStartPre=+/bin/sh -c 'echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null || true'
-ExecStart=/opt/nam-box/nam-host --port 80 --data /var/lib/nam-box --page /opt/nam-box/nam-box.html $OPTIONS
+ExecStart=/opt/nam-box/nam-host --port 80 --data /var/lib/nam-box --page /opt/nam-box/nam-box.html --amps /opt/nam-box/amps $OPTIONS
 Restart=always
 RestartSec=1
 # Port 80, going ahead of other programs, and staying in memory, all without being root.

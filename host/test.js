@@ -18,7 +18,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nam-box-'));
 let program;
 async function start() {
   program = spawn(path.join(ROOT, 'target/release/nam-host'), ['--port', PORT, '--data', data,
-    '--page', path.join(ROOT, 'target/nam-box.html'), '--pretend', path.join(ROOT, 'engine/tests/fixtures/audio/example.wav')],
+    '--page', path.join(ROOT, 'target/nam-box.html'), '--amps', path.join(data, 'ready'), '--pretend', path.join(ROOT, 'engine/tests/fixtures/audio/example.wav')],
   { stdio: ['ignore', 'ignore', 'inherit'] });
   for (let i = 0; i < 100; i++) {
     try { await fetch(URL); return; } catch { await new Promise(done => setTimeout(done, 50)); }
@@ -139,6 +139,21 @@ const tests = {
     await until(() => text(a, '[data-kind=amp] .col >> nth=0 >> b'), 'Crunch');
     assert(await b.locator('#ampsize').isVisible(), 'it offers the light size');
   },
+  async 'ready-made amps come from the box when there is no internet'(a, b) {
+    await a.context().route(url => url.host !== `localhost:${PORT}`, route => route.abort());
+    await a.click('#amps');
+    await a.click('#amptabs >> text=Crunch');
+    await a.click('#amplist >> text=Vox AC15');
+    await until(() => text(b, '[data-kind=amp] .col >> nth=0 >> b'), 'AC15');
+    for (const [file, status] of [['ac15.json', 200], ['twin.json', 404], ['ac15', 404], ['..%2Fnow.json', 404]]) {
+      assert.equal((await fetch(`${URL}/amps/${file}`)).status, status, file);
+    }
+  },
+  async 'the phone app can tell that this is the box'() {
+    const hello = await (await fetch(`${URL}/hello`)).json();
+    assert.equal(hello.box, 'nam-box');
+    assert.equal(hello.version, 1);
+  },
   async 'a cab file loads onto the box'(a, b) {
     const wav = Buffer.alloc(44 + 400);
     wav.write('RIFF', 0); wav.writeUInt32LE(436, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
@@ -184,6 +199,8 @@ const tests = {
 };
 
 (async () => {
+  fs.mkdirSync(path.join(data, 'ready'));
+  fs.copyFileSync(path.join(MODELS, 'A2.nam'), path.join(data, 'ready/ac15.json'));
   await start();
   const browser = await chromium.launch();
   let failed = 0;
