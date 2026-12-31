@@ -237,13 +237,19 @@ async fn a_speaker_is_found_paired_and_played_through() {
         drop(program);
         let sound: Vec<i32> = std::fs::read(&heard)
             .unwrap()
-            .chunks_exact(4)
-            .map(|b| i32::from_le_bytes(b.try_into().unwrap()))
+            .as_chunks()
+            .0
+            .iter()
+            .map(|b| i32::from_le_bytes(*b))
             .collect();
         assert!(sound.len() > 48_000, "{} samples", sound.len());
         let loud = sound.iter().map(|s| s.unsigned_abs()).max().unwrap();
         assert!(loud > 1 << 24, "too quiet: {loud}");
-        assert!(sound.chunks_exact(2).all(|pair| pair[0] == pair[1]));
+        assert!(sound
+            .as_chunks()
+            .0
+            .iter()
+            .all(|[left, right]| left == right));
 
         // Next time it goes back to the speaker by itself.
         let _program = start();

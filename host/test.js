@@ -42,7 +42,10 @@ async function until(look, want, what) {
   assert.equal(got, want, what);
 }
 async function pull(page, kind, dy) {
-  const box = await col(page, kind).boundingBox(), x = box.x + box.width / 2, y = box.y + box.height * 0.6;
+  // The other phone may be redrawing this one, so the stage can vanish for a moment.
+  let box = null;
+  while (!(box = await col(page, kind).boundingBox())) await page.waitForTimeout(20);
+  const x = box.x + box.width / 2, y = box.y + box.height * 0.6;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + dy, { steps: 12 });

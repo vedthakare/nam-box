@@ -160,8 +160,10 @@ fn knobs_move_the_amp_and_the_volume() {
 fn settings_survive_a_restart_and_a_damaged_file_does_not_stop_it() {
     let folder = Folder::new();
     let (control, _rest) = start(&folder.0);
-    let mut rig = SavedRig::default();
-    rig.name = "Mine".into();
+    let mut rig = SavedRig {
+        name: "Mine".into(),
+        ..SavedRig::default()
+    };
     rig.stages.insert(1, SavedStage::new(40, Kind::Fuzz));
     control.use_rig(None, rig.clone());
     control.save_rig(rig.clone());
