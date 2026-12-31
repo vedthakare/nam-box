@@ -454,8 +454,10 @@ async function ampBytes(key) {
   if (captures[key]) return captures[key].data;
   const amp = fromCatalog(key);
   if (!amp) return null;
-  // Straight from the collection, or from a copy kept beside this page.
-  for (const url of [catalog.files + encodeURIComponent(amp.file), `amps/${amp.key}.json`]) {
+  // Straight from the collection, or from a copy kept beside this page. The box keeps them all,
+  // and a phone on its Wi-Fi may have no internet to try.
+  const places = [catalog.files + encodeURIComponent(amp.file), `amps/${amp.key}.json`];
+  for (const url of onBox ? places.reverse() : places) {
     try {
       const answer = await fetch(url, { signal: AbortSignal.timeout(30_000) });
       if (answer.ok) return await answer.arrayBuffer();
