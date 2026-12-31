@@ -18,7 +18,9 @@ struct Address: Hashable {
 /// Finds the box, and notices when it goes away. No internet is needed at any point.
 @MainActor @Observable
 final class BoxFinder {
-    private(set) var found: Address?
+    private(set) var found: Address? { didSet { latest = found ?? latest } }
+    /// Where the box was last seen.
+    private(set) var latest: Address?
     /// Whether the iPhone is refusing this app the local network.
     private(set) var blocked = false
 

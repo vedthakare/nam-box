@@ -23,6 +23,7 @@ extension Color {
 struct Home: View {
     @State private var finder = BoxFinder()
     @State private var alone = false // playing on the phone, without a box
+    @State private var loaded: Address? // the box whose screen has arrived
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -33,24 +34,35 @@ struct Home: View {
                     aloneBar
                     AmpScreen(page: .builtIn).ignoresSafeArea(edges: [.bottom, .horizontal])
                 }
-            } else if let address = finder.found {
-                AmpScreen(page: .box(address)).id(address).ignoresSafeArea()
             } else {
-                Search(blocked: finder.blocked) { alone = true }
+                // The page stays put behind the search, so a box that comes back is there at once.
+                if let address = finder.latest {
+                    AmpScreen(page: .box(address)) { loaded = address }
+                        .id(address)
+                        .ignoresSafeArea()
+                        .accessibilityHidden(!here)
+                }
+                if !here {
+                    Search(blocked: finder.blocked) { alone = true }
+                        .background(Color.deep.ignoresSafeArea())
+                        .transition(.opacity)
+                }
             }
         }
-        .animation(.easeOut(duration: 0.25), value: finder.found)
+        .animation(.easeOut(duration: 0.25), value: here)
         .task(id: phase) { if phase == .active { await finder.watch() } }
-        .onChange(of: finder.found != nil && !alone, initial: true) { _, on in
+        .onChange(of: here && !alone, initial: true) { _, on in
             UIApplication.shared.isIdleTimerDisabled = on // it sits in the box's dock as a control panel
         }
     }
+
+    private var here: Bool { finder.found != nil && loaded == finder.found }
 
     private var aloneBar: some View {
         HStack {
             Text(finder.found == nil ? "Playing on this phone" : "Your box is on").foregroundStyle(Color.soft)
             Spacer()
-            Button(finder.found == nil ? "Look for the box" : "Use the box") { alone = false }.fontWeight(.semibold)
+            Button(finder.found == nil ? "Look for the box" : "Use the box") { loaded = nil; alone = false }.fontWeight(.semibold)
         }
         .font(.subheadline)
         .padding(.horizontal, 16)

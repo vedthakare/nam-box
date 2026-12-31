@@ -10,8 +10,10 @@ struct AmpScreen: UIViewRepresentable {
         case builtIn
     }
     let page: Page
+    /// Called when there is something to show.
+    var ready: () -> Void = {}
 
-    func makeCoordinator() -> Keeper { Keeper(page) }
+    func makeCoordinator() -> Keeper { Keeper(page, ready) }
 
     func makeUIView(context: Context) -> WKWebView {
         let setup = WKWebViewConfiguration()
@@ -67,11 +69,15 @@ struct AmpScreen: UIViewRepresentable {
     final class Keeper: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         weak var view: WKWebView?
         private let page: Page
+        private let ready: () -> Void
         private let tap = UIImpactFeedbackGenerator(style: .light)
         private let end = UIImpactFeedbackGenerator(style: .rigid)
         private let notch = UISelectionFeedbackGenerator()
 
-        init(_ page: Page) { self.page = page }
+        init(_ page: Page, _ ready: @escaping () -> Void) {
+            self.page = page
+            self.ready = ready
+        }
 
         func load() {
             switch page {
@@ -92,6 +98,7 @@ struct AmpScreen: UIViewRepresentable {
         }
 
         func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+            ready()
             UIView.animate(withDuration: 0.25) { view.alpha = 1 }
         }
         func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

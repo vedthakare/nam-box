@@ -17,13 +17,14 @@ let rig = { name: 'Plugged in', amp: 'a2', cab: null, light: false, scene: 0, sc
   { id: 2, kind: 'amp', on: true, p: [0, 0, 0, 0, 0] }, { id: 3, kind: 'cab', on: true, p: [5200, 80] },
   { id: 11, kind: 'room', on: true, p: [20, 5] }, { id: 1, kind: 'output', on: true, p: [-6] }] };
 let away = false;
+const log = (...what) => console.log(new Date().toISOString().slice(11, 19), ...what);
 const phones = new Set();
 
 const server = http.createServer(async (ask, answer) => {
   if (away) return ask.socket.destroy();
   const { pathname, searchParams } = new URL(ask.url, 'http://box');
   const say = (code, type, body) => answer.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }).end(body);
-  if (pathname !== '/hello') console.log(ask.method, ask.url);
+  if (pathname !== '/hello') log(ask.method, ask.url);
   if (ask.headers.origin && ask.headers.origin !== `http://${ask.headers.host}`) return say(403, 'text/plain', '');
   if (pathname === '/hello') return say(200, 'application/json', '{"box":"nam-box","version":1}');
   if (pathname === '/') return say(200, 'text/html; charset=utf-8', page);
@@ -58,14 +59,15 @@ function picture() {
 }
 function obey(socket, { seq, ask }) {
   if (ask === 'picture') return send(socket, 2, picture());
-  if (ask.mute === undefined || ask.mute) console.log('ASK', JSON.stringify(ask).slice(0, 200));
+  if (ask.mute === undefined || ask.mute) log('ASK', JSON.stringify(ask).slice(0, 200));
   if (ask.set) { const [id, n, value] = ask.set; rig.stages.find(s => s.id === id).p[n] = value; }
   if (ask.rig) rig = ask.rig;
   if (seq) send(socket, 1, JSON.stringify({ ack: seq }));
   if (ask.mute) {
     away = true;
+    log('Gone');
     for (const phone of phones) phone.destroy();
-    setTimeout(() => { away = false; }, 20_000);
+    setTimeout(() => { away = false; log('Back'); }, 20_000);
   }
 }
 server.on('upgrade', (ask, socket) => {

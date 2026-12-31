@@ -60,6 +60,7 @@ final class NamBoxTests: XCTestCase {
         onPage("Mute").tap()
         expect(app.staticTexts["Looking for your box"], within: 18, "it notices the box is gone")
         expect(live, within: 30, "and comes back by itself")
+        XCTAssertFalse(app.staticTexts["Looking for your box"].exists)
         photo("5 back again")
     }
 
