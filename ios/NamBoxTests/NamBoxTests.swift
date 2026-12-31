@@ -17,26 +17,38 @@ final class NamBoxTests: XCTestCase {
         add(picture)
     }
 
+    /// Something on the amp's page, by its name. A button that opens a sheet or stays pressed
+    /// does not count as a plain button to the test runner.
+    private func onPage(_ name: String) -> XCUIElement {
+        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
+    }
+    private func expect(_ thing: XCUIElement, within time: TimeInterval, _ why: String) {
+        if thing.waitForExistence(timeout: time) { return }
+        photo("failed")
+        print(app.debugDescription)
+        XCTFail(why)
+    }
+
     func testFindsTheBoxAndControlsIt() {
         app.launch()
-        let live = app.webViews.buttons["Live"]
-        XCTAssert(live.waitForExistence(timeout: 30), "the box's own screen shows")
-        XCTAssertFalse(app.webViews.buttons["Riff"].exists, "and the box makes the sound")
+        let live = onPage("Live")
+        expect(live, within: 30, "the box's own screen shows")
+        XCTAssertFalse(onPage("Riff").exists, "and the box makes the sound")
         sleep(2)
         photo("1 box")
 
         // Pull the amp wider. The stand-in prints what reaches it, and the workflow checks that.
-        let gain = app.webViews.sliders["Amp Gain"].firstMatch
-        XCTAssert(gain.waitForExistence(timeout: 5))
+        let gain = onPage("Amp Gain")
+        expect(gain, within: 5, "it shows")
         let from = gain.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 90, dy: 0)))
         photo("2 more gain")
 
-        app.webViews.buttons["Amps"].tap()
-        let clean = app.webViews.buttons["Clean"].firstMatch
-        XCTAssert(clean.waitForExistence(timeout: 5))
+        onPage("Amps").tap()
+        let clean = onPage("Clean")
+        expect(clean, within: 5, "it shows")
         photo("3 amps")
-        app.webViews.buttons["Done"].firstMatch.tap()
+        onPage("Done").tap()
 
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(2)
@@ -45,26 +57,26 @@ final class NamBoxTests: XCTestCase {
         sleep(1)
 
         // Muting makes the stand-in vanish for 20 seconds.
-        app.webViews.buttons["Mute"].tap()
-        XCTAssert(app.staticTexts["Looking for your box"].waitForExistence(timeout: 18), "it notices the box is gone")
-        XCTAssert(live.waitForExistence(timeout: 30), "and comes back by itself")
+        onPage("Mute").tap()
+        expect(app.staticTexts["Looking for your box"], within: 18, "it notices the box is gone")
+        expect(live, within: 30, "and comes back by itself")
         photo("5 back again")
     }
 
     func testPlaysWithoutABox() {
         app.launchArguments = ["-box", "127.0.0.1:9"]
         app.launch()
-        XCTAssert(app.staticTexts["Looking for your box"].waitForExistence(timeout: 10))
+        expect(app.staticTexts["Looking for your box"], within: 10, "it shows")
         sleep(4)
         photo("6 looking")
         app.buttons["Play without the box"].tap()
-        let riff = app.webViews.buttons["Riff"]
-        XCTAssert(riff.waitForExistence(timeout: 20))
+        let riff = onPage("Riff")
+        expect(riff, within: 20, "it shows")
         riff.tap()
         sleep(3)
         XCTAssertEqual(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'could not start'")).count, 0)
         photo("7 without a box")
         app.buttons["Look for the box"].tap()
-        XCTAssert(app.staticTexts["Looking for your box"].waitForExistence(timeout: 5))
+        expect(app.staticTexts["Looking for your box"], within: 5, "it shows")
     }
 }

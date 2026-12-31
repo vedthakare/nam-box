@@ -35,7 +35,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test -project ios/NamBox.xcodeproj -scheme NamBox -resultBundlePath result.xcresult \
-            -destination 'platform=iOS Simulator,name=${{ matrix.phone }}' 2>&1 | grep -vE '^    (cd|export|/)' | tail -120
+            -destination 'platform=iOS Simulator,name=${{ matrix.phone }}' 2>&1 | grep -vE '^    (cd|export|/)' | grep -vE 'Checking|Capturing element' | tail -300
       - name: The pull reached the box
         run: grep -E 'ASK .*"set":\[2,0,' box.log
       - name: Keep the screenshots
@@ -43,6 +43,12 @@ jobs:
         run: |
           cat box.log
           xcrun xcresulttool export attachments --path result.xcresult --output-path photos || true
+          # Small copies in the log too, for whoever can read that but not the files.
+          cd photos && for photo in *.png; do
+            sips -s format jpeg -s formatOptions 60 -Z 900 "$photo" --out small.jpg >/dev/null || continue
+            echo "PHOTO $photo $(base64 -i small.jpg)"
+          done
+          echo "NAMES $(tr -d '\n' < manifest.json)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
