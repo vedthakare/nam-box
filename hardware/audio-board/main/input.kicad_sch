@@ -5274,7 +5274,7 @@
 				)
 			)
 		)
-		(property "MPN" "BAV199,215"
+		(property "MPN" "BAV199LT1G"
 			(at 182.88 33.02 0)
 			(hide yes)
 			(effects
@@ -5566,7 +5566,7 @@
 				)
 			)
 		)
-		(property "MPN" "OPA2320AIDR"
+		(property "MPN" "OPA2320AID"
 			(at 208.28 63.5 0)
 			(hide yes)
 			(effects
@@ -5730,7 +5730,7 @@
 				)
 			)
 		)
-		(property "MPN" "OPA2320AIDR"
+		(property "MPN" "OPA2320AID"
 			(at 218.44 96.52 0)
 			(hide yes)
 			(effects
@@ -5894,7 +5894,7 @@
 				)
 			)
 		)
-		(property "MPN" "OPA2320AIDR"
+		(property "MPN" "OPA2320AID"
 			(at 248.92 96.52 0)
 			(hide yes)
 			(effects
@@ -7252,7 +7252,7 @@
 				)
 			)
 		)
-		(property "Description" "X7R 10 V"
+		(property "Description" "X5R 16 V"
 			(at 340.36 58.42 0)
 			(hide yes)
 			(effects
@@ -7261,7 +7261,7 @@
 				)
 			)
 		)
-		(property "MPN" "GRM32ER71A476KE15L"
+		(property "MPN" "CL32A476KOJNNNE"
 			(at 340.36 58.42 0)
 			(hide yes)
 			(effects
@@ -8254,7 +8254,7 @@
 				)
 			)
 		)
-		(property "MPN" "1N4148W-7-F"
+		(property "MPN" "1N4148W-TP"
 			(at 363.22 149.86 90)
 			(hide yes)
 			(effects
@@ -9156,7 +9156,7 @@
 				)
 			)
 		)
-		(property "MPN" "PESD15VL1BA,115"
+		(property "MPN" "SD15C.TCT"
 			(at 76.2 172.72 90)
 			(hide yes)
 			(effects
@@ -9723,7 +9723,7 @@
 				)
 			)
 		)
-		(property "MPN" "PESD15VL1BA,115"
+		(property "MPN" "SD15C.TCT"
 			(at 76.2 238.76 90)
 			(hide yes)
 			(effects

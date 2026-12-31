@@ -12806,7 +12806,7 @@
 				)
 			)
 		)
-		(property "MPN" "TPA6139A2PWR"
+		(property "MPN" "TPA6139A2PW"
 			(at 233.68 231.14 0)
 			(hide yes)
 			(effects

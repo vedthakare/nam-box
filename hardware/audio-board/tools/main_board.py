@@ -74,7 +74,7 @@ def controller(s):
     k.shunt(k.r("R12", "10k", 108, 51), "+3V3", "CTRL_INT"); k.shunt(k.r("R51", "100k", 114, 51), "DAC_UNMUTE")
     # ---- supplies
     s.frame(4, 60, 118, 112, "Supplies: damped USB filter, then one low-noise regulator per job")
-    l1 = s.add("L", "L1", "2.2uH", 16, 68, 90, fp="L_APV_ANR3015", mpn="NRS3015T2R2MNGJ", desc="2.2 uH, 1.5 A shielded")
+    l1 = s.add("L", "L1", "2.2uH", 16, 68, 90, fp="L_APV_ANR3015", mpn="SRN3015-2R2M", desc="2.2 uH, 1.65 A semi-shielded")
     s.pin(l1, 1, "+5V", 2)
     b = (num(l1.p(2)[0] + 24 * G), l1.p(2)[1])
     s.wire(l1.p(2), b); s.net("+5VF", b, (1, 0))
@@ -153,22 +153,22 @@ def analog_in(s):
                text=[(17, -1, "left"), (17, 1, "left")])
     s.pin(kk, "12", "GTR_HI"); s.pin(kk, "14", "GTR_MID"); s.pin(kk, "11", "GTR_SEL"); s.nc(kk, "21", "22", "24")
     s.pin(kk, "A1", "+5VF"); s.pin(kk, "A2", "PAD_COIL")
-    d1 = s.add("BAV199", "D1", "BAV199", 72, 13, fp="SOT-23_Handsoldering", mpn="BAV199,215", desc="Low-leakage input clamp", text=[(-3, -8, "left"), (-3, -6, "left")])
+    d1 = s.add("BAV199", "D1", "BAV199", 72, 13, fp="SOT-23_Handsoldering", mpn="BAV199LT1G", desc="Low-leakage input clamp", text=[(-3, -8, "left"), (-3, -6, "left")])
     s.pin(d1, 3, "GTR_SEL"); s.pin(d1, 2, "+4V2A"); s.pin(d1, 1, "GND")
     # buffer and inverter
     r21 = k.r("R21", "100R", 72, 24, 90); s.pin(r21, 1, "GTR_SEL", 1)
-    ua = s.add("OPA2320xD", "U4", "OPA2320", 82, 25, unit=1, fp="SOIC-8_3.9x4.9mm_P1.27mm", mpn="OPA2320AIDR", desc="Rail-to-rail CMOS op amp, 7 nV/rtHz", text=[(0, -8, "left"), (0, -6, "left")])
+    ua = s.add("OPA2320xD", "U4", "OPA2320", 82, 25, unit=1, fp="SOIC-8_3.9x4.9mm_P1.27mm", mpn="OPA2320AID", desc="Rail-to-rail CMOS op amp, 7 nV/rtHz", text=[(0, -8, "left"), (0, -6, "left")])
     s.wire(r21.p(2), ua.p(3))
     fb = num(ua.p(2)[1] + 2.5 * G)
     s.wire(ua.p(2), (ua.p(2)[0], fb), (ua.p(1)[0], fb), ua.p(1))
     s.net("BUF_P", (num(ua.p(1)[0] + 2 * G), ua.p(1)[1]), (1, 0)); s.wire(ua.p(1), (num(ua.p(1)[0] + 2 * G), ua.p(1)[1]))
     r22 = k.r("R22", "2.2k", 75, 39, 90); s.pin(r22, 1, "BUF_P", 1)
-    ub = s.add("OPA2320xD", "U4", "OPA2320", 86, 38, unit=2, fp="SOIC-8_3.9x4.9mm_P1.27mm", mpn="OPA2320AIDR", text=[(0, -7, "left"), (0, -5, "left")])
+    ub = s.add("OPA2320xD", "U4", "OPA2320", 86, 38, unit=2, fp="SOIC-8_3.9x4.9mm_P1.27mm", mpn="OPA2320AID", text=[(0, -7, "left"), (0, -5, "left")])
     s.wire(r22.p(2), ub.p(6)); s.pin(ub, 5, "VMID", 1)
     r23 = k.r("R23", "2.2k", 86, 43, 90); xn = num(80 * G)
     s.wire((xn, ub.p(6)[1]), (xn, r23.p(1)[1]), r23.p(1)); s.wire(r23.p(2), (ub.p(7)[0], r23.p(2)[1]), ub.p(7))
     s.wire(ub.p(7), (num(ub.p(7)[0] + 2 * G), ub.p(7)[1])); s.net("BUF_N", (num(ub.p(7)[0] + 2 * G), ub.p(7)[1]), (1, 0))
-    uc = s.add("OPA2320xD", "U4", "OPA2320", 98, 38, unit=3, fp="SOIC-8_3.9x4.9mm_P1.27mm", mpn="OPA2320AIDR", text=[(3, -1, "left"), (3, 1, "left")])
+    uc = s.add("OPA2320xD", "U4", "OPA2320", 98, 38, unit=3, fp="SOIC-8_3.9x4.9mm_P1.27mm", mpn="OPA2320AID", text=[(3, -1, "left"), (3, 1, "left")])
     s.pin(uc, 8, "+4V2A"); s.pin(uc, 4, "GND")
     k.decap(107, 38, "+4V2A", [("C14", "100n"), ("C15", "10u")])
     s.text("Pad off: the relay picks the full signal. Pad on: it picks the middle of the 1 Mohm pair, so the input stays 1 Mohm.", 40, 46, 1.5)
@@ -200,7 +200,7 @@ def analog_in(s):
     q1 = s.add("AO3400A", "Q1", "AO3400A", 142, 66, fp="SOT-23_Handsoldering", mpn="AO3400A", desc="N-channel MOSFET", text=[(6, -1, "left"), (6, 1, "left")])
     r28 = k.r("R28", "100R", 131, 66, 90); s.pin(r28, 1, "PAD_ON", 1); s.wire(r28.p(2), q1.p(1)); s.net("GND", q1.p(2), (0, 1))
     r29 = k.r("R29", "100k", 136, 69.5); s.wire(r29.p(1), (r29.p(1)[0], q1.p(1)[1])); s.net("GND", r29.p(2), (0, 1))
-    d2 = s.add("D", "D2", "1N4148W", 143, 59, 270, fp="D_SOD-123", mpn="1N4148W-7-F", desc="Relay coil diode", text=[(-9, -1, "left"), (-9, 1, "left")])
+    d2 = s.add("D", "D2", "1N4148W", 143, 59, 270, fp="D_SOD-123", mpn="1N4148W-TP", desc="Relay coil diode", text=[(-9, -1, "left"), (-9, 1, "left")])
     s.net("+5VF", d2.p(1), (0, -1)); s.wire(d2.p(2), (d2.p(2)[0], num(62 * G)), (q1.p(3)[0], num(62 * G)), q1.p(3))
     s.wire((d2.p(2)[0], num(62 * G)), (num(150 * G), num(62 * G))) if d2.p(2)[0] >= q1.p(3)[0] else s.wire((q1.p(3)[0], num(62 * G)), (num(150 * G), num(62 * G)))
     s.net("PAD_COIL", (num(150 * G), num(62 * G)), (1, 0))
@@ -216,7 +216,7 @@ def analog_in(s):
         yy = 64 + i * 26
         a = k.r(r1, "10k", 34, yy, 90)
         s.wire(a.p(1), (num(28 * G), a.p(1)[1])); s.net(n, (num(28 * G), a.p(1)[1]), (-1, 0))
-        t = s.add("D_TVS", d, "15V", 30, yy + 4, 270, fp=TVS, mpn="PESD15VL1BA,115", desc="15 V bidirectional ESD diode", text=[(1.9, -1, "left"), (1.9, 1, "left")])
+        t = s.add("D_TVS", d, "15V", 30, yy + 4, 270, fp=TVS, mpn="SD15C.TCT", desc="15 V bidirectional ESD diode", text=[(1.9, -1, "left"), (1.9, 1, "left")])
         s.wire(t.p(1), (t.p(1)[0], a.p(1)[1])); s.net("GND", t.p(2), (0, 1))
         b = k.r(r2, "5.1k", 38, yy + 4); c = k.c(c1, "1n", 43, yy + 4); e = k.c(c2, "10u", 49, yy, 90)
         s.wire(a.p(2), e.p(1))
@@ -294,7 +294,7 @@ def outputs(s):
     s.text("JP1 is closed on a new board. Cut it only if a balanced\ncable still hums. With a plain guitar cable a lift does not\nhelp, so use a balanced (TRS) cable first.", 134, 62, 1.5)
     # headphones
     yb = 78
-    amp = s.add("TPA6139A2PW", "U10", "TPA6139A2", 92, yb + 13, fp="TSSOP-14_4.4x5mm_P0.65mm", mpn="TPA6139A2PWR", desc="25 mW ground-centred headphone amp", text=[(2, -15, "left"), (2, -13, "left")])
+    amp = s.add("TPA6139A2PW", "U10", "TPA6139A2", 92, yb + 13, fp="TSSOP-14_4.4x5mm_P0.65mm", mpn="TPA6139A2PW", desc="25 mW ground-centred headphone amp", text=[(2, -15, "left"), (2, -13, "left")])
     for i, (n, p, r, c, cc) in enumerate((("HP_L", 1, "R46", "C72", "C73"), ("HP_R", 14, "R47", "C74", "C75"))):
         yy = yb + 8 + i * 13
         a = k.r(r, "470R", 58, yy, 90); s.pin(a, 1, n, 1)

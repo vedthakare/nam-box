@@ -55,19 +55,35 @@ need. Two differences to know about:
 
 The rule and electrical checks pass, but they cannot see these:
 
-- [ ] Compare the pins of the three symbols drawn for this project with their datasheets:
-      TPA6139A2, TLC59116, BAV199.
+- [x] Pins of the three symbols drawn for this project match their datasheets:
+      [TPA6139A2](https://www.ti.com/lit/gpn/tpa6139a2), [TLC59116](https://ti.com/lit/gpn/TLC59116),
+      [BAV199](https://www.farnell.com/datasheets/2242062.pdf).
 - [ ] Print both boards at 1:1 and lay the real jacks, encoders and Pico on the paper. The
       jack footprint was measured from Neutrik's 3D model.
 - [ ] Check which face the EC11E shaft length is measured from. The enclosure allows for a tip
       20 or 26.5 mm above the board.
-- [ ] Choose the 3.5 mm panel headphone jack. It needs left, right, ground and a tip break
-      contact. It must reach no more than 15 mm behind the front wall, lugs included, be at most
-      8 mm wide, and have a bushing that passes a 3 mm wall with its nut on. None has been picked.
-- [ ] If a shield can is ever fitted, buy one about 7 mm tall inside. The relay is 5.57 mm tall,
-      so a 6 mm can is too close.
+- [ ] Agree the headphone jack with the enclosure. Best match:
+      [Cliff FC681374V](https://www.cliffuk.co.uk/products/jacksockets/FC681374V.pdf). It has the
+      tip break contact, but it reaches 17.5 mm back and its thread is only 4.5 mm long, so the
+      front wall must be about 2.2 mm thick around it instead of 3.
 - [ ] Confirm the board outline and holes against the current enclosure model.
-- [ ] Check stock and lifecycle for every line of `bom.csv`. Prices have not been looked up.
+- [ ] Recheck stock on the day. See Parts and prices.
+
+A shield can is not planned. The relay is 5.57 mm tall, so a can needs about 7 mm inside, and the
+only stock 25 x 20 mm can found (Harwin S02-25200300) is 3 mm tall. One could be folded from thin
+tinplate if tests show a need.
+
+## Parts and prices
+
+`bom.csv` lists price, stock and seller for one box, read from sellers' pages. Most were read on
+31 December 2026; the date column marks older copies. The listed parts come to **about $88**,
+before shipping, tax and tariffs. That leaves out ordinary resistors and small capacitors, the
+cable parts and the boards themselves, none of which were priced.
+
+- Three chips are low at the seller listed: OPA320 (94), PCM1863 (64) and TCA9555 (113).
+- TPS7A2033 was in stock only at LCSC. Mouser expects more in April 2027.
+- LP5907 has the same pins as TPS7A2033 but must not replace it: it allows 10 uF at most on its
+  output, and this board has about 60 uF.
 
 Board options: 4 layers, 1.6 mm, 0.15 mm track and gap, 0.3 mm drill, any color. ENIG (gold)
 finish makes the fine-pitch pads easier. Default FR-4 stack; there is no controlled impedance.
@@ -77,7 +93,7 @@ finish makes the fine-pitch pads easier. Default FR-4 stack; there is no control
 | From | To | Wires |
 |---|---|---|
 | J7, audio | J1, control (on its underside) | 8-way JST PH, **pin 1 to pin 1**. Many ready-made cables are reversed. Check with a meter: reversed, 5 V lands on a logic line. |
-| J6 PHONES | Panel jack | 1 left, 2 ground, 3 right, 4 ground, 5 tip break contact |
+| J6 PHONES | Panel jack | 1 left, 2 ground, 3 right, 4 ground, 5 tip break contact. On the Cliff jack: 1 to its tag 3, 2 and 4 to tag 1, 3 to tag 2, 5 to tag 4. |
 | J8 FOOTSWITCH, optional | Switches or pedal | 1 = 3.3 V, 2 = switch 1, 3 = switch 2, 4 = ground |
 | J9 DEBUG, optional | 3.3 V serial adapter | 1 ground, 2 board sends, 3 board receives |
 
@@ -94,7 +110,7 @@ Leave U4 and U6 to U10 off until the supplies have been measured.
 5. Control board: chips, lights and filters, then J1 on the **underside**. Bolt the encoders to
    the plate loosely before soldering, so that the shafts line up.
 
-C23, C26, C27 and C31 have no printed label. The assembly page shows where they go.
+C26, C27 and C31 have no printed label. The assembly page shows where they go.
 
 ## First power-up
 

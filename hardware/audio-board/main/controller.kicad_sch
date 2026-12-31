@@ -5821,7 +5821,7 @@
 				)
 			)
 		)
-		(property "Description" "2.2 uH, 1.5 A shielded"
+		(property "Description" "2.2 uH, 1.65 A semi-shielded"
 			(at 40.64 172.72 90)
 			(hide yes)
 			(effects
@@ -5830,7 +5830,7 @@
 				)
 			)
 		)
-		(property "MPN" "NRS3015T2R2MNGJ"
+		(property "MPN" "SRN3015-2R2M"
 			(at 40.64 172.72 90)
 			(hide yes)
 			(effects
