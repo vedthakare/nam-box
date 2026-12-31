@@ -62,10 +62,9 @@ The rule and electrical checks pass, but they cannot see these:
       jack footprint was measured from Neutrik's 3D model.
 - [ ] Check which face the EC11E shaft length is measured from. The enclosure allows for a tip
       20 or 26.5 mm above the board.
-- [ ] Agree the headphone jack with the enclosure. Best match:
-      [Cliff FC681374V](https://www.cliffuk.co.uk/products/jacksockets/FC681374V.pdf). It has the
-      tip break contact, but it reaches 17.5 mm back and its thread is only 4.5 mm long, so the
-      front wall must be about 2.2 mm thick around it instead of 3.
+- [x] Headphone jack: [Cliff FC681374V](https://www.cliffuk.co.uk/products/jacksockets/FC681374V.pdf),
+      which has the tip break contact. The enclosure model has a pocket for it that leaves 2.2 mm
+      of wall, and J6 sits 3 mm further back to leave room for its wires.
 - [ ] Confirm the board outline and holes against the current enclosure model.
 - [ ] Recheck stock on the day. See Parts and prices.
 
@@ -110,7 +109,7 @@ Leave U4 and U6 to U10 off until the supplies have been measured.
 5. Control board: chips, lights and filters, then J1 on the **underside**. Bolt the encoders to
    the plate loosely before soldering, so that the shafts line up.
 
-C26, C27 and C31 have no printed label. The assembly page shows where they go.
+R31, C26, C27 and C31 have no printed label. The assembly page shows where they go.
 
 ## First power-up
 
