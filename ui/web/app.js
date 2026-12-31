@@ -17,6 +17,8 @@ const riff = makeRiff(RATE);
 const still = new RigEngine(wasm, RATE); // works out the picture while nothing plays
 const KINDS = JSON.parse(new TextDecoder().decode(still.describe()));
 const kindOf = key => KINDS.find(k => k.key === key);
+const onBox = 'box' in document.documentElement.dataset; // the Raspberry Pi makes the sound, not this page
+const place = onBox ? 'on the box' : 'on this device';
 const encode = id => new TextEncoder().encode($(id).textContent).buffer;
 
 // Captures and cabinet recordings by key. Ones you load are kept on this device.
@@ -28,7 +30,7 @@ const catalog = JSON.parse($('catalog').textContent); // ready-made amps, fetche
 const fromCatalog = key => catalog.amps.find(a => `amp:${a.key}` === key);
 const shortName = key => fromCatalog(key)?.short ?? captures[key].name;
 /** Whether a capture holds more than one size, so that a lighter one can be picked. */
-const hasSizes = key => new TextDecoder().decode(new Uint8Array(captures[key].data, 0, Math.min(400, captures[key].data.byteLength))).includes('SlimmableContainer');
+const hasSizes = key => captures[key].sizes ?? new TextDecoder().decode(new Uint8Array(captures[key].data, 0, Math.min(400, captures[key].data.byteLength))).includes('SlimmableContainer');
 const cabs = {};
 const store = {
   open: () => new Promise((yes, no) => {
@@ -153,6 +155,7 @@ function changes() {
 
 let audio = null, seen = null, stillDue = false;
 function commit() {
+  if (box) return box.sync(rig);
   const list = changes();
   if (list.length) {
     const failed = still.apply(list);
@@ -399,8 +402,8 @@ if (!Array.isArray(mine)) mine = [];
 function openRigs() {
   const done = next => { $('rigsheet').close(); useRig(next); };
   $('riglist').replaceChildren(
-    ...mine.map((r, i) => choice(String(r.name), 'Saved on this device', () => { const ok = checked(r); if (ok) done(ok); }, {
-      gone: () => { mine.splice(i, 1); save('rigs', mine); openRigs(); },
+    ...mine.map((r, i) => choice(String(r.name), `Saved ${place}`, () => { const ok = checked(r); if (ok) done(ok); }, {
+      gone: () => { mine.splice(i, 1); if (box) box.send({ forget: r.name }); else save('rigs', mine); openRigs(); },
     })),
     ...starters.map(s => choice(s.name, s.about, () => done(fromStarter(s)))));
   $('newname').value = starters.some(s => s.name === rig.name) ? '' : rig.name;
@@ -413,7 +416,7 @@ $('saverig').onsubmit = e => {
   if (!name) return;
   rig.name = name;
   mine = [JSON.parse(snapshot()), ...mine.filter(r => r.name !== name)];
-  save('rigs', mine); save('rig', rig);
+  if (box) { box.send({ save: rig }); commit(); } else { save('rigs', mine); save('rig', rig); }
   $('rigsheet').close(); draw(); say(`Saved ${name}.`);
 };
 
@@ -431,7 +434,12 @@ function useAmp(key) {
 }
 const ampSay = text => { $('ampsay').textContent = text; };
 /** Keep a capture if the engine accepts it. Returns why not, or nothing. */
-function takeAmp(key, capture) {
+async function takeAmp(key, capture) {
+  if (box) {
+    const failed = await box.ask('POST', `/captures?key=${encodeURIComponent(key)}`, capture.data);
+    if (!failed) captures[key] ??= { ...capture, data: null, mine: true };
+    return failed;
+  }
   // Try it on the silent engine first, so a bad file never reaches the sound.
   const failed = still.apply([['load_amp', AMP, capture.data]]);
   if (failed) return new TextDecoder().decode(failed);
@@ -460,7 +468,7 @@ async function pickCatalog(amp) {
     wanted = key;
     ampSay(`Downloading ${amp.name}\u2026`);
     const data = await ampBytes(key);
-    const failed = !data ? 'check your internet connection and try again.' : captures[key] ? null : takeAmp(key, { name: amp.name, about: `${amp.about}. Captured by ${amp.by}`, data });
+    const failed = !data ? 'check your internet connection and try again.' : captures[key] ? null : await takeAmp(key, { name: amp.name, about: `${amp.about}. Captured by ${amp.by}`, data });
     if (failed) { if (wanted === key) ampSay(`${amp.name} did not load: ${failed}`); return; }
     if (wanted !== key) return openAmps(false);
   }
@@ -474,8 +482,8 @@ function openAmps(show = true) {
   const group = (title, rows) => rows.length ? [make('h3', { textContent: title }), make('div', { className: 'list' }, ...rows)] : [];
   const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(); }, { ...inUse(key), gone: c.mine && (() => {
     delete captures[key];
-    store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
     if (rig.amp === key) { rig.amp = 'a2'; draw(); commit(); }
+    if (box) box.ask('DELETE', `/captures?key=${encodeURIComponent(key)}`); else store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
     history = history.filter(h => JSON.parse(h).amp !== key);
     $('undo').disabled = !history.length;
     openAmps();
@@ -495,7 +503,7 @@ async function addAmpFiles(files) {
   let last = null;
   for (const file of files) {
     const name = file.name.replace(/\.(nam|json)$/i, '').slice(0, 40);
-    const failed = takeAmp(`file:${file.name}`, { name, about: 'Loaded from this device', data: await file.arrayBuffer() });
+    const failed = await takeAmp(`file:${file.name}`, { name, about: `Loaded ${onBox ? 'on the box' : 'from this device'}`, data: await file.arrayBuffer() });
     if (failed) bad.push(`${file.name} will not load: ${failed}`); else last = `file:${file.name}`;
   }
   if (last) useAmp(last);
@@ -528,6 +536,8 @@ async function addCabFile(file) {
   try {
     const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await file.arrayBuffer());
     const data = sound.getChannelData(0).slice(0, 2048), key = `file:${file.name}`;
+    const failed = box && await box.ask('POST', `/cabs?key=${encodeURIComponent(key)}`, data);
+    if (failed) return say(`${file.name} did not load: ${failed}`, true);
     cabs[key] = { name: file.name, data };
     if (heard.cab === key) heard.cab = null;
     edit(() => {
@@ -536,7 +546,7 @@ async function addCabFile(file) {
       find(CAB).p[0] = 16000; // the file already has its own rolled-off top
     });
     say(`${file.name} is your cab now.`);
-    store.run('cabs', 'readwrite', t => t.put({ name: file.name, data }, key)).catch(() => {});
+    if (!box) store.run('cabs', 'readwrite', t => t.put({ name: file.name, data }, key)).catch(() => {});
   } catch { say(`${file.name} is not a sound file this browser can read. Use a WAV.`, true); }
 }
 
@@ -626,7 +636,7 @@ navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
 
 let source = null, starting = false, muted = false;
 const playing = () => source !== null;
-const mute = on => { muted = on; audio?.send({ muted }); };
+const mute = on => { muted = on; audio?.send({ muted }); box?.mute(on || hushed); };
 /** Put the engine on the audio thread, or in the page where the browser forbids that. */
 async function makePlayer(context, tell) {
   const code = $('engine').textContent, blob = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
@@ -806,7 +816,7 @@ let hotNow = [], clipped = 0;
 
 function paint(now) {
   requestAnimationFrame(paint);
-  if (stillDue) takeStill();
+  if (box) box.look(); else if (stillDue) takeStill();
   if ($('tuner').open) drawTuner(now);
   const canvas = $('signal'), wide = canvas.clientWidth, tall = canvas.clientHeight, sharp = Math.min(2, devicePixelRatio);
   if (!wide || !seen) return;
@@ -927,7 +937,85 @@ function paint(now) {
 upright.addEventListener('change', () => say(''));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
-(async () => {
+/* ---- When the Raspberry Pi makes the sound ---- */
+
+let box = null, hushed = false;
+function startBox() {
+  let status = {};
+  const lost = on => { for (const part of document.querySelectorAll('header,main,footer')) part.inert = on; };
+  const showStatus = () => {
+    const { interface: name, problem, held, load = 0, worst = 0, dropouts = 0 } = status;
+    $('live').textContent = name ? 'Live' : 'No input';
+    $('live').classList.toggle('bad', !name);
+    $('livesay').textContent = name ? `Playing ${name}.` : `${problem ?? 'Starting'}. The box keeps trying, so plug it in whenever you like.`;
+    $('livefacts').textContent = !name ? '' : [
+      held && `The box holds the sound for ${held.toFixed(1)} ms. Your audio interface adds some of its own.`,
+      `Processor ${Math.round(load * 100)}% busy, ${Math.round(worst * 100)}% at worst.`,
+      dropouts ? `The sound has dropped out ${dropouts} time${dropouts > 1 ? 's' : ''} since the box started.` : 'The sound has not dropped out since the box started.',
+    ].filter(Boolean).join(' ');
+    if (name && load > 0.85) say('The box cannot keep up. Open Amps and pick the built-in Crunch.', true);
+  };
+  const fill = (into, list, known) => {
+    for (const key of Object.keys(into)) delete into[key];
+    for (const { key, ...entry } of list) into[key] = { ...entry, ...known(key, entry) };
+  };
+  const builtIn = Object.fromEntries(Object.entries(captures).map(([key, c]) => [key, c.about]));
+  box = new BoxLink({
+    news(news) {
+      if (news.captures) fill(captures, news.captures, key => {
+        const amp = fromCatalog(key);
+        return { about: builtIn[key] ?? 'Loaded on the box', ...(amp && { name: amp.name }) };
+      });
+      if (news.cabs) fill(cabs, news.cabs, () => ({}));
+      if (news.rigs) mine = news.rigs;
+      if (news.rig) {
+        rig = news.rig;
+        nextId = Math.max(nextId, ...rig.stages.map(s => s.id + 1));
+        if (!find(open)) open = null;
+        const plain = !rig.scenes?.length;
+        if (plain) Object.assign(rig, { scene: 1, scenes: makeScenes(rig.stages) });
+        source = 'guitar'; // always playing
+        draw();
+        if (plain) commit();
+      } else if (news.set) {
+        const [id, n, value] = news.set;
+        find(id).p[n] = value;
+        label(columns.find(c => c.stage.id === id && c.n === n));
+      }
+      if (news.status) { status = news.status; showStatus(); }
+      if (news.captures && !news.rig) draw();
+      if (news.captures && $('ampsheet').open) openAmps(false);
+      if (news.rigs && $('rigsheet').open) openRigs();
+      if (news.outputs && $('outsheet').open) drawOutputs();
+      if (news.say) say(news.say, true);
+    },
+    picture: now => { seen = now; },
+    state(up) {
+      lost(!up);
+      say(up ? '' : 'Lost the box. Connecting again\u2026', !up);
+    },
+  });
+  const move = async (action, body) => { const failed = await box.ask('POST', `/outputs/${action}`, body); if (failed) throw new Error(failed); };
+  Object.assign(outputs, {
+    list: async () => { try { return await (await fetch('/outputs')).json(); } catch { return []; } },
+    choose: id => move('choose', id),
+    scan: () => move('scan'),
+  });
+  $('hush').onclick = () => {
+    hushed = !hushed;
+    $('hush').setAttribute('aria-pressed', hushed);
+    mute(muted);
+  };
+  $('live').onclick = () => $('livesheet').showModal();
+  document.querySelector('#ampsheet .fine').lastChild.textContent = ', GPL-3.0. Each downloads once and stays on the box.';
+  lost(true);
+  say('Connecting to the box\u2026');
+  requestAnimationFrame(paint);
+  document.fonts?.ready.then(() => { if (columns.length) draw(); });
+}
+
+if (onBox) startBox();
+else (async () => {
   for (const [table, into] of [['captures', captures], ['cabs', cabs]]) {
     try { for (const [key, value] of await store.all(table)) into[key] = { about: 'Loaded from this device', ...value, mine: true }; } catch { /* no storage here */ }
   }

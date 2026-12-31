@@ -21,6 +21,11 @@ header,footer{display:flex;align-items:center;gap:.4rem;padding:.4rem .6rem;flex
 .rig{display:flex;align-items:center}
 .menu{display:flex;gap:.4rem;order:-1}.rig{order:-2}
 .source{display:flex;gap:2px}
+/* Which buttons show depends on whether the page or the Raspberry Pi makes the sound. */
+.onbox{display:flex;gap:.4rem}[data-box] .source,html:not([data-box]) .onbox{display:none}
+#live::before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.45rem;border-radius:50%;background:var(--hot)}
+#live.bad::before{background:none;border:2px solid var(--soft)}
+#livefacts{margin-top:.6rem;color:var(--soft);font-variant-numeric:tabular-nums}
 .source button:first-child{border-radius:6px 0 0 6px}.source button:last-child{border-radius:0 6px 6px 0}
 .source button::before{content:"";display:inline-block;width:0;height:0;margin-right:.45rem;border:solid transparent;border-width:.36em 0 .36em .6em;border-left-color:currentColor}
 .source button[aria-pressed=true]::before{width:.65em;height:.65em;border:0;background:currentColor}

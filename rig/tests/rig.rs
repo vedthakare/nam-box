@@ -218,6 +218,17 @@ fn stages_stay_between_the_ends_in_the_order_asked() {
     assert_eq!(rig.len(), MAX_STAGES);
 }
 
+#[test]
+fn a_past_tap_shows_the_same_moment_after_more_sound_arrives() {
+    let mut rig = with(Kind::Boost);
+    rig.process(&mut tone(0.1, 9000));
+    let (mut then, mut later) = ([0.0; 3072], [0.0; 3072]);
+    rig.tap(1, 2, &mut then);
+    rig.process(&mut tone(0.3, 2000));
+    rig.tap_past(1, 2000, 2, &mut later);
+    assert_eq!(then, later);
+}
+
 /// Find where a stage sits by marking its sound: boost it and see which tap grows first.
 fn rig_index(rig: &mut Rig, id: u32) -> usize {
     for other in 0..20 {

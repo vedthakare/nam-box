@@ -16,6 +16,10 @@
     <button id="riff" aria-pressed="false">Riff</button>
     <button id="guitar" aria-pressed="false">Guitar</button>
   </div>
+  <div class="onbox">
+    <button id="hush" aria-pressed="false">Mute</button>
+    <button id="live" aria-haspopup="dialog">Live</button>
+  </div>
   <div class="menu">
     <button id="undo" disabled>Undo</button>
     <button id="amps" aria-haspopup="dialog">Amps</button>
@@ -80,6 +84,13 @@
   <form method="dialog"><button type="button" id="stopguitar">Stop</button><button class="main">Play</button></form>
 </dialog>
 
+<dialog id="livesheet" aria-labelledby="livename">
+  <h2 id="livename">The box</h2>
+  <p id="livesay"></p>
+  <p id="livefacts"></p>
+  <form method="dialog"><button>Done</button></form>
+</dialog>
+
 <input type="file" id="ampfile" multiple hidden>
 <input type="file" id="irfile" accept=".wav,audio/*" hidden>
 
@@ -89,6 +100,7 @@
 <script type="text/plain" id="wasm">{{wasm}}</script>
 <script id="engine">{{engine.js}}</script>
 <script>{{riff.js}}</script>
+<script>{{box.js}}</script>
 <script>{{app.js}}</script>
 </body>
 </html>

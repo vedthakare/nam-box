@@ -113,6 +113,15 @@ impl Kind {
         Self::ALL.get(index).copied()
     }
 
+    /// The name used in saved rigs and by the UI.
+    pub fn key(self) -> String {
+        format!("{self:?}").to_lowercase()
+    }
+
+    pub fn from_key(key: &str) -> Option<Kind> {
+        Self::ALL.iter().copied().find(|kind| kind.key() == key)
+    }
+
     /// Whether this is one of the two fixed ends of the chain.
     pub fn is_end(self) -> bool {
         matches!(self, Kind::Input | Kind::Output)
@@ -136,7 +145,7 @@ pub fn json() -> String {
                 .collect();
             format!(
                 r#"{{"key":"{}","name":"{}","about":"{}","end":{},"params":[{}]}}"#,
-                format!("{kind:?}").to_lowercase(),
+                kind.key(),
                 kind.name(),
                 kind.about(),
                 kind.is_end(),
