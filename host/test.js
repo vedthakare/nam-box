@@ -60,8 +60,7 @@ const tests = {
     // The picture moves because sound is playing.
     const shot = () => a.evaluate(() => document.getElementById('signal').toDataURL());
     const before = await shot();
-    await a.waitForTimeout(400);
-    assert.notEqual(await shot(), before);
+    await until(async () => await shot() !== before, true, 'the picture moves');
     assert(!await a.locator('#riff').isVisible());
   },
   async 'both phones follow every change'(a, b) {
@@ -175,8 +174,10 @@ const tests = {
       }
       return { missing, tall: rows.size };
     });
+    // The recording has quiet moments, so wait for it to be loud.
+    await until(async () => (await drawn(a)).tall > 10, true, 'the sound moves');
     const [slow, fast] = [await drawn(a), await drawn(b)];
-    assert(slow.missing <= fast.missing + 5 && slow.tall > 10, JSON.stringify({ slow, fast }));
+    assert(slow.missing <= fast.missing + 5, JSON.stringify({ slow, fast }));
     await a.click('#amps');
     await a.click('#amptabs >> text=Clean');
     await a.click('#amplist >> text=JCM2000');

@@ -42,7 +42,8 @@ speaker at the same time. The tests stand in for Linux's Bluetooth service.
 
 ## Its own Wi-Fi
 
-This is the other way in, for phones without the app and for loading many files. The box needs no internet and no other Wi-Fi. Every time it is switched on it starts a network
+This is the other way in, for phones without the app and for loading many files.
+The box needs no internet and no other Wi-Fi. Every time it is switched on it starts a network
 of its own, named `nam-box-` and four characters, and starts playing. The network has a random
 password, made on the Pi. Anyone who joins can control the box; there is no other password.
 Ready-made amps are kept on the box.
