@@ -1,0 +1,13 @@
+[package]
+name = "rig-wasm"
+version = "0.1.0"
+edition = "2021"
+description = "The signal chain compiled for the browser"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+amp-engine = { path = "../../engine" }
+rig = { path = "../../rig" }

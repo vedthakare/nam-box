@@ -1,0 +1,98 @@
+/* The colours of heated steel: the harder a stage squashes the sound, the hotter it glows. */
+:root{--steel:#a9bccb;--deep:#14191e;--slab:#222a31;--line:#3b4750;--ink:#1a0d0a;--paper:#f3f6f8;--soft:#b4c1cb;--hot:#ff6a1a;
+  --text:7.25rem;--top:3rem;color-scheme:dark}
+*{box-sizing:border-box;margin:0;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100dvh;background:var(--deep);color:var(--paper);overflow:hidden;
+  font:500 1rem/1.4 Anybody,system-ui,sans-serif;font-stretch:85%;-webkit-tap-highlight-color:transparent;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select{font:inherit;color:inherit;font-stretch:inherit}
+button{min-height:44px;padding:0 .9rem;border:0;border-radius:6px;background:var(--slab);cursor:pointer;touch-action:manipulation;white-space:nowrap}
+button:disabled{opacity:.4;cursor:default}
+button.main,button[aria-pressed=true]{background:var(--hot);color:var(--ink);font-weight:700}
+:focus-visible{outline:3px solid var(--paper);outline-offset:-3px}
+a{color:var(--paper)}
+
+header,footer{display:flex;align-items:center;gap:.4rem;padding:.4rem .6rem;flex:none}
+.rig{flex:0 1 auto;margin-right:auto;background:none;padding-left:.2rem;font-weight:800;font-size:1.35rem;font-stretch:100%;overflow:hidden}
+.rig span{display:block;overflow:hidden;text-overflow:ellipsis}
+.rig::after{content:"";flex:none;width:.5rem;height:.5rem;margin:-.2rem .3rem 0 .6rem;border:solid;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.rig{display:flex;align-items:center}
+.source{display:flex;gap:2px}
+.source button:first-child{border-radius:6px 0 0 6px}.source button:last-child{border-radius:0 6px 6px 0}
+.source button::before{content:"";display:inline-block;width:0;height:0;margin-right:.45rem;border:solid transparent;border-width:.36em 0 .36em .6em;border-left-color:currentColor}
+.source button[aria-pressed=true]::before{width:.65em;height:.65em;border:0;background:currentColor}
+
+main{position:relative;flex:1;min-height:0}
+#signal{position:absolute;inset:0;width:100%;height:100%}
+#chain{position:absolute;inset:0;display:flex;overflow:auto hidden;scrollbar-width:none;overscroll-behavior:contain}
+#chain::-webkit-scrollbar{display:none}
+.stage{position:relative;display:flex;flex:var(--n) 0 calc(var(--n)*var(--least));--least:5.1rem;transition:flex .32s cubic-bezier(.3,.9,.3,1)}
+.col{position:relative;flex:1 1 0;overflow:hidden;cursor:ns-resize;touch-action:pan-x;user-select:none;-webkit-user-select:none;
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding:0 .15rem .5rem;line-height:1.15}
+.stage:not(.open) .col+.col{flex-grow:0;padding:0;visibility:hidden}
+.col{transition:flex-grow .32s cubic-bezier(.3,.9,.3,1)}
+.col b{font-weight:800;font-size:1.06rem;white-space:nowrap}
+.col span{font-size:.95rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--paper)}
+.col:focus-visible{outline-offset:-4px;border-radius:8px}
+.stage.off .col b{text-decoration:line-through;text-decoration-thickness:2px}
+.stage.off .col span{color:var(--soft)}
+.stage.open .name{position:absolute;z-index:1;top:.6rem;left:1.9rem;font-weight:800;font-size:1.35rem;font-stretch:120%;pointer-events:none}
+.stage:not(.open) .name{display:none}
+.stage:first-child .name{left:.8rem}
+.plus{position:absolute;z-index:2;top:.3rem;left:-22px;width:44px;height:44px;min-height:0;padding:0;background:none;touch-action:manipulation}
+.plus::before,.plus::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--deep);border:2px solid var(--soft)}
+.plus::after{border:0;border-radius:0;inset:0;background:linear-gradient(var(--paper) 0 0) 50%/12px 2px no-repeat,linear-gradient(var(--paper) 0 0) 50%/2px 12px no-repeat}
+.plus:active::before{background:var(--hot)}
+
+footer{min-height:3.6rem;overflow:hidden}
+#hint{flex:1 1 11rem;font-size:.98rem;line-height:1.25;color:var(--soft)}
+#hint.bad{color:#ffb08a}
+#tools{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none}
+#tools:empty{display:none}
+#tools button{flex:none}
+#tools .done{position:sticky;right:0;background:var(--paper);color:var(--deep);font-weight:700;box-shadow:-10px 0 10px var(--deep)}
+
+dialog{width:min(100% - 1.2rem,34rem);max-height:calc(100dvh - 1.2rem);margin:auto auto .6rem;border:0;border-radius:14px;padding:1.1rem;background:var(--slab);color:var(--paper);overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#0009}
+dialog[open]{animation:rise .22s cubic-bezier(.2,.9,.3,1)}
+@keyframes rise{from{transform:translateY(2.5rem);opacity:0}}
+dialog h2{font-size:1.5rem;font-weight:800;font-stretch:110%;line-height:1.1;margin-bottom:.7rem}
+dialog button{background:var(--line)}
+dialog button.main{background:var(--hot)}
+dialog form,.row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem}
+dialog form[method=dialog]{justify-content:flex-end}
+.row{flex:1 1 100%;margin:0}
+label{flex:1 1 100%;font-size:.98rem;color:var(--soft)}
+input,select{flex:1;width:100%;min-height:44px;padding:0 .7rem;border:1px solid var(--soft);border-radius:6px;background:var(--deep);font-size:1rem}
+.row input{width:auto}
+.list>div{display:flex;border-top:1px solid var(--line)}
+.list button{flex:1;display:block;height:auto;min-height:52px;padding:.45rem .2rem;border-radius:0;background:none;text-align:left;white-space:normal;line-height:1.25}
+.list button.gone{flex:none;padding:0 .8rem;color:var(--soft)}
+.list b{display:block;font-size:1.2rem;font-weight:800;font-stretch:var(--w,100%)}
+.list small{font-size:.95rem;color:var(--soft)}
+.list [aria-current=true] b::after{content:" (playing)";font-weight:500;font-size:.95rem;font-stretch:85%;color:var(--hot)}
+#tuner{text-align:center}
+#note{font-size:min(9rem,30dvh);line-height:1;font-weight:900;margin:0}
+#tuner.good #note{color:var(--hot)}
+.cents{position:relative;height:2rem;margin:.6rem 0;background:linear-gradient(var(--paper) 0 0) 50%/3px 100% no-repeat,linear-gradient(var(--soft) 0 0) 50%/100% 2px no-repeat}
+#needle{position:absolute;top:0;bottom:0;left:50%;width:14px;margin-left:-7px;border-radius:4px;background:var(--hot);transition:left .08s linear}
+#cents{font-variant-numeric:tabular-nums}
+
+@media (min-width:900px){.stage{--least:6.4rem}.col b{font-size:1.2rem}.col span{font-size:1.05rem}}
+/* A phone held upright: the signal runs down the screen and you pull sideways. */
+@media (orientation:portrait){
+  #chain{flex-direction:column;overflow:hidden auto}
+  .stage{flex-direction:column;--least:4.1rem}
+  .col{cursor:ew-resize;touch-action:pan-y;align-items:flex-start;justify-content:center;text-align:left;padding:0 0 0 .8rem}
+  .col b,.col span{max-width:calc(var(--text) - 1rem);overflow:hidden}
+  .stage.open .name{display:none}
+  .plus{top:-22px;left:auto;right:.2rem}
+  /* The box's dock hides the last 10 to 15 mm of an upright phone, so only the hint sits there. */
+  footer{flex-wrap:wrap;align-content:flex-start;min-height:5rem}#hint{flex-basis:100%;order:1}
+  header{flex-wrap:wrap}.rig{flex:1 1 100%}
+  header>button:not(.rig){flex:1}.source{flex:2.4}.source button{flex:1;padding:0 .4rem}
+}
+@media (orientation:landscape) and (max-height:430px){header,footer{padding-block:.15rem}footer{min-height:3rem}dialog{width:min(100% - 1.2rem,44rem)}#kinds{display:grid;grid-template-columns:1fr 1fr;column-gap:1.2rem}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

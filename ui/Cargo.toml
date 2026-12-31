@@ -1,0 +1,9 @@
+[package]
+name = "ui"
+version = "0.1.0"
+edition = "2021"
+description = "Builds the touchscreen page and serves it"
+publish = false
+
+[dependencies]
+base64 = "0.22"
