@@ -21,8 +21,8 @@ const encode = id => new TextEncoder().encode($(id).textContent).buffer;
 
 // Captures and cabinet recordings by key. Ones you load are kept on this device.
 const captures = {
-  a2: { name: 'Crunch', about: 'Built in. From the NAM test files, amp unknown', data: encode('cap-a2') },
-  a1: { name: 'High gain', about: 'Built in. From the NAM test files, amp unknown', data: encode('cap-a1') },
+  a2: { name: 'Crunch', group: 'Crunch', about: 'Built-in test capture, amp unknown', data: encode('cap-a2') },
+  a1: { name: 'High gain', group: 'High gain', about: 'Built-in test capture, amp unknown', data: encode('cap-a1') },
 };
 const catalog = JSON.parse($('catalog').textContent); // ready-made amps, fetched when picked
 const fromCatalog = key => catalog.amps.find(a => `amp:${a.key}` === key);
@@ -228,9 +228,10 @@ function show(q, v) {
 /* ---- Drawing the controls ---- */
 
 let columns = []; // every control on screen: { node, stage, q, n, index }
-const HINT = () => upright.matches ? 'Pull a stage right for more, or tap it to see everything.' : 'Pull a stage up for more, or tap it to see everything.';
+let learned = saved('learned', false); // whether they have pulled a stage before
+const HINT = () => learned ? '' : `Pull a stage ${upright.matches ? 'right' : 'up'} for more. Tap it for every setting.`;
 function say(text, bad = false) { $('hint').textContent = text || resting(); $('hint').classList.toggle('bad', bad); }
-const resting = () => open === null ? HINT() : `${kindOf(find(open).kind).name}. ${kindOf(find(open).kind).about}.`;
+const resting = () => open === null ? HINT() : `${kindOf(find(open).kind).about}.`;
 
 function draw() {
   $('rigname').textContent = rig.name;
@@ -246,6 +247,8 @@ function draw() {
     node.classList.toggle('open', isOpen && spec.params.length > 1);
     node.classList.toggle('off', !s.on);
     node.style.setProperty('--n', isOpen ? spec.params.length : 1);
+    if (s.kind === 'amp') node.querySelector('.name span').textContent = captures[rig.amp].name;
+    if (s.kind === 'cab') node.querySelector('.name span').textContent = cabs[rig.cab]?.name ?? 'Built-in cab';
     node.querySelectorAll('.col').forEach((col, n) => columns.push({ node: col, stage: s, q: spec.params[n], n, index }));
   });
   for (const node of old.values()) node.remove();
@@ -257,8 +260,6 @@ function label({ node, stage: s, q, n }) {
   const title = folded ? (s.kind === 'amp' ? shortName(rig.amp) : spec.name) : q.name;
   if (name.textContent !== title) name.textContent = title;
   value.textContent = s.on ? show(q, s.p[n]) : 'Off';
-  // The name swells with the sound.
-  if (n === 0 || !folded) name.style.fontStretch = `${(title.length > 7 ? 50 : 60) + (title.length > 7 ? 30 : 55) * toNorm(q, s.p[n])}%`;
   node.setAttribute('aria-label', `${spec.name} ${q.name}`);
   node.setAttribute('aria-valuemin', q.min);
   node.setAttribute('aria-valuemax', q.max);
@@ -270,12 +271,11 @@ function build(s) {
   node.dataset.id = s.id;
   node.dataset.kind = s.kind;
   node.setAttribute('aria-label', spec.name);
-  if (s.kind !== 'input') {
-    const plus = make('button', { className: 'plus', onclick: () => openShelf(s.id) });
-    plus.setAttribute('aria-label', `Add a stage before ${spec.name}`);
-    node.append(plus);
-  }
-  node.append(make('strong', { className: 'name', textContent: spec.name }));
+  // An amp or a cab is one of many, so its name opens the list.
+  const pick = { amp: () => openAmps(), cab: () => openCabs() }[s.kind];
+  const name = make(pick ? 'button' : 'strong', { className: pick ? 'name more' : 'name', onclick: pick ?? null }, make('span', { textContent: spec.name }));
+  if (pick) name.setAttribute('aria-label', `Change ${spec.name.toLowerCase()}`);
+  node.append(name);
   spec.params.forEach((q, n) => {
     const col = make('div', { className: 'col', tabIndex: 0 }, make('b'), make('span'));
     col.setAttribute('role', 'slider');
@@ -308,6 +308,8 @@ function grab(col, id, q, n) {
       pull.moved = true;
       pull.slack = Math.sign(by) * 6;
       remember(pull.before);
+      col.classList.add('pulled');
+      if (!learned) { save('learned', learned = true); say(''); }
     }
     setValue(id, n, fromNorm(q, pull.from + (by - pull.slack) / box.size));
   };
@@ -315,12 +317,13 @@ function grab(col, id, q, n) {
     if (!pull) return;
     const still = !pull.moved && Math.hypot(e.clientX - pull.x, e.clientY - pull.y) < 10;
     pull = null;
+    col.classList.remove('pulled');
     if (!still) return;
     if (open !== id) { openStage(id); tapped = 0; }
     else if (e.timeStamp - tapped < 350) { remember(); setValue(id, n, q.def); tapped = 0; }
     else tapped = e.timeStamp;
   };
-  col.onpointercancel = () => { pull = null; };
+  col.onpointercancel = () => { pull = null; col.classList.remove('pulled'); };
   col.onkeydown = e => {
     const now = find(id).p[n], step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
     let v = e.key === 'Home' ? q.min : e.key === 'End' ? q.max : e.key === 'Backspace' ? q.def : null;
@@ -344,23 +347,12 @@ function drawTools() {
   if (!s) return;
   const add = (text, act, off = false) => tools.append(make('button', { textContent: text, onclick: act, disabled: off }));
   const at = rig.stages.indexOf(s), spec = kindOf(s.kind);
-  if (s.kind === 'amp') {
-    add('Change amp', openAmps);
-    if (hasSizes(rig.amp)) add(rig.light ? 'Use full capture' : 'Use light capture', () => {
-      edit(() => { rig.light = !rig.light; });
-      say(rig.light ? 'The light capture uses less of the processor.' : '');
-    });
-  }
-  if (s.kind === 'cab') {
-    add(rig.cab ? 'Change cab file' : 'Load a cab file', () => $('irfile').click());
-    if (rig.cab) add('Use built-in cab', () => edit(() => { rig.cab = null; }));
-  }
   if (s.kind === 'output') add('Change output', openOutputs);
   if (!spec.end) {
     const move = by => () => edit(() => { rig.stages.splice(at, 1); rig.stages.splice(at + by, 0, s); });
     add(s.on ? 'Turn off' : 'Turn on', () => edit(() => { s.on = !s.on; }));
-    add('Move earlier', move(-1), at <= 1);
-    add('Move later', move(1), at >= rig.stages.length - 2);
+    add('Earlier', move(-1), at <= 1);
+    add('Later', move(1), at >= rig.stages.length - 2);
     add('Remove', () => { open = null; edit(() => { rig.stages.splice(at, 1); }); say(`${spec.name} removed. Undo brings it back.`); });
   }
   add('Done', () => openStage(null));
@@ -369,9 +361,8 @@ function drawTools() {
 
 /* ---- Sheets ---- */
 
-function choice(name, about, act, { current = false, wide = 100, gone } = {}) {
+function choice(name, about, act, { current = false, gone } = {}) {
   const pick = make('button', { onclick: act }, make('b', { textContent: name }), make('small', { textContent: about }));
-  pick.style.setProperty('--w', `${wide}%`);
   pick.setAttribute('aria-current', current);
   const row = make('div', {}, pick);
   if (gone) {
@@ -381,18 +372,27 @@ function choice(name, about, act, { current = false, wide = 100, gone } = {}) {
   }
   return row;
 }
-function openShelf(before) {
+// Where a new stage usually belongs, from the guitar to the speaker.
+const PLACE = { input: 0, gate: 1, boost: 2, drive: 3, fuzz: 3, amp: 5, cab: 6, tone: 7, echo: 8, room: 9, output: 10 };
+/** Right after the open stage, or else where that kind usually goes. */
+function placeFor(kind) {
+  const at = open === null ? rig.stages.findLastIndex(s => PLACE[s.kind] <= PLACE[kind]) : rig.stages.findIndex(s => s.id === open);
+  return Math.min(at + 1, rig.stages.length - 1);
+}
+function openShelf() {
   if (rig.stages.length >= FULL) return say(`A rig holds ${FULL} stages. Remove one to add another.`, true);
-  const wide = { gate: 60, boost: 105, drive: 125, fuzz: 150, amp: 120 };
+  const after = open === null || find(open).kind === 'output' ? '' : ` after ${kindOf(find(open).kind).name.toLowerCase()}`;
+  $('shelfname').textContent = `Add a pedal${after}`;
   $('kinds').replaceChildren(...KINDS.filter(k => !k.end && !(k.key === 'amp' && find(AMP)) && !(k.key === 'cab' && find(CAB)))
     .map(k => choice(k.name, k.about, () => {
-      const s = stage(k.key);
+      const s = stage(k.key), at = placeFor(k.key);
       $('shelf').close();
-      edit(() => { rig.stages.splice(rig.stages.findIndex(x => x.id === before), 0, s); });
+      edit(() => { rig.stages.splice(at, 0, s); });
       openStage(s.id);
-    }, { wide: wide[k.key] ?? 90 })));
+    })));
   $('shelf').showModal();
 }
+$('add').onclick = openShelf;
 
 let mine = saved('rigs', []);
 if (!Array.isArray(mine)) mine = [];
@@ -468,27 +468,42 @@ async function pickCatalog(amp) {
   useAmp(key);
   openAmps(false);
 }
+const GROUPS = ['Clean', 'Crunch', 'High gain', 'Yours'];
+let group = null; // the list being shown
+const groupOf = key => (fromCatalog(key) ?? captures[key]).group ?? 'Yours';
+$('amptabs').append(...GROUPS.map(name => make('button', { textContent: name, onclick: () => { group = name; ampSay(''); openAmps(false); } })));
+const link = (href, textContent) => make('a', { href, textContent, target: '_blank', rel: 'noopener' });
 function openAmps(show = true) {
   // The list stays open, so you can try amps one after another while the riff plays.
+  if (show && !$('ampsheet').open) { ampSay(''); group = groupOf(rig.amp); $('ampsheet').showModal(); }
+  [...$('amptabs').children].forEach(b => b.setAttribute('aria-pressed', b.textContent === group));
   const inUse = key => ({ current: key === rig.amp && !!find(AMP) });
-  const group = (title, rows) => rows.length ? [make('h3', { textContent: title }), make('div', { className: 'list' }, ...rows)] : [];
-  const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(); }, { ...inUse(key), gone: c.mine && (() => {
+  const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(false); }, { ...inUse(key), gone: c.mine && (() => {
     delete captures[key];
     store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
     if (rig.amp === key) { rig.amp = 'a2'; draw(); commit(); }
     history = history.filter(h => JSON.parse(h).amp !== key);
     $('undo').disabled = !history.length;
-    openAmps();
+    openAmps(false);
   }) });
-  const others = Object.entries(captures).filter(([key]) => !fromCatalog(key));
-  $('amplist').replaceChildren(
-    ...group('Your files', others.filter(([, c]) => c.mine).map(own)),
-    ...['Clean', 'Crunch', 'High gain'].flatMap(name => group(name, catalog.amps.filter(a => a.group === name)
-      .map(a => choice(a.name, `${a.about}. Captured by ${a.by}`, () => pickCatalog(a), inUse(`amp:${a.key}`))))),
-    ...group('Built in', others.filter(([, c]) => !c.mine).map(own)));
-  if (show && !$('ampsheet').open) { ampSay(''); $('ampsheet').showModal(); }
+  $('ampsize').hidden = !find(AMP) || groupOf(rig.amp) !== group || !hasSizes(rig.amp);
+  $('ampsize').textContent = `Use the ${rig.light ? 'full' : 'light'} version of ${captures[rig.amp].name}`;
+  if (group === 'Yours') {
+    const files = Object.entries(captures).filter(([key]) => groupOf(key) === 'Yours');
+    $('amplist').replaceChildren(...files.length ? files.map(own) : ['Your own captures show up here once you load them.']);
+    $('ampnote').replaceChildren('You can also drop .nam files anywhere on the page. Find free ones at ', link('https://www.tone3000.com', 'tone3000.com'), '.');
+  } else {
+    const amps = catalog.amps.filter(a => a.group === group), by = [...new Set(amps.map(a => a.by))];
+    $('amplist').replaceChildren(...Object.entries(captures).filter(([, c]) => c.group === group).map(own), ...amps.map(a => choice(a.name, a.about, () => pickCatalog(a), inUse(`amp:${a.key}`))));
+    $('ampnote').replaceChildren(`Captured by ${by.length > 1 ? `${by.slice(0, -1).join(', ')} and ${by.at(-1)}` : by[0]}, from the `, link(catalog.from, 'NAM community collection'), ' (GPL-3.0). Each downloads once.');
+  }
 }
 $('amps').onclick = () => openAmps();
+$('ampsize').onclick = () => {
+  edit(() => { rig.light = !rig.light; });
+  openAmps(false);
+  ampSay(rig.light ? 'The light version is easier on this device and a little less exact.' : '');
+};
 $('pickamp').onclick = () => $('ampfile').click();
 async function addAmpFiles(files) {
   const bad = [];
@@ -501,6 +516,7 @@ async function addAmpFiles(files) {
   if (last) useAmp(last);
   // Trying files changed the silent engine, so make sure it holds the amp in use.
   else if (bad.length) { heard.amp = null; commit(); }
+  if (last) group = 'Yours';
   openAmps(false);
   ampSay(bad.join(' '));
   say(bad.join(' ') || `Playing through ${captures[last].name}.`, bad.length > 0);
@@ -519,6 +535,21 @@ addEventListener('drop', e => {
   if (files.length && !amps.length && !cab) say('Drop a .nam amp capture or a .wav cab file.', true);
 });
 
+function openCabs() {
+  const use = key => { edit(() => { rig.cab = key; if (key) find(CAB).p[0] = 16000; }); openCabs(); }; // a file already has its own rolled-off top
+  $('cablist').replaceChildren(
+    choice('Built-in cab', 'A plain 4x12', () => use(null), { current: !rig.cab }),
+    ...Object.entries(cabs).map(([key, c]) => choice(c.name, 'Loaded from this device', () => use(key), { current: rig.cab === key, gone: () => {
+      delete cabs[key];
+      store.run('cabs', 'readwrite', t => t.delete(key)).catch(() => {});
+      if (rig.cab === key) { rig.cab = null; draw(); commit(); }
+      history = history.filter(h => JSON.parse(h).cab !== key);
+      $('undo').disabled = !history.length;
+      openCabs();
+    } })));
+  if (!$('cabsheet').open) $('cabsheet').showModal();
+}
+$('pickcab').onclick = () => $('irfile').click();
 $('irfile').onchange = () => {
   const file = $('irfile').files[0];
   $('irfile').value = '';
@@ -533,11 +564,12 @@ async function addCabFile(file) {
     edit(() => {
       if (!find(CAB)) rig.stages.splice(find(AMP) ? rig.stages.indexOf(find(AMP)) + 1 : rig.stages.length - 1, 0, stage('cab'));
       rig.cab = key;
-      find(CAB).p[0] = 16000; // the file already has its own rolled-off top
+      find(CAB).p[0] = 16000;
     });
+    $('cabsheet').close();
     say(`${file.name} is your cab now.`);
     store.run('cabs', 'readwrite', t => t.put({ name: file.name, data }, key)).catch(() => {});
-  } catch { say(`${file.name} is not a sound file this browser can read. Use a WAV.`, true); }
+  } catch { $('cabsheet').close(); say(`${file.name} is not a sound file this browser can read. Use a WAV.`, true); }
 }
 
 /* ---- Where the sound comes out ---- */
@@ -792,7 +824,7 @@ const css = (rgb, k = 1) => `rgb(${rgb.map(c => Math.round(c * k)).join(' ')})`;
 /** The space the pipe may fill, across the flow. */
 function room() {
   const box = $('chain'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  return upright.matches ? { start: rem * 7.25, size: box.clientWidth - rem * 7.25 - 52 } : { start: 50, size: box.clientHeight - 50 - rem * 3.1 };
+  return upright.matches ? { start: rem * 7.25, size: box.clientWidth - rem * 8.25 } : { start: rem * 2.2, size: box.clientHeight - rem * 5.6 };
 }
 // A stage that is off is just cable. One that can only add starts as wide as the plain cable, so adding always looks wider.
 const PLAIN = { boost: 0.46, drive: 0.46, fuzz: 0.4, echo: 0.36, room: 0.36 };
@@ -835,19 +867,17 @@ function paint(now) {
     const goal = c.stage.on ? width(c) : 0.3, was = eased.get(c.node) ?? 0.05;
     const half = calm || Math.abs(goal - was) < 0.001 ? goal : was + (goal - was) * 0.35;
     eased.set(c.node, half);
-    cols.push({ from: side ? box.top - origin.top : box.left - origin.left, size, half: half * across.size / 2, i: c.index, on: c.stage.on, focus: c.n === 0 });
+    cols.push({ from: side ? box.top - origin.top : box.left - origin.left, size, half: half * across.size / 2, i: c.index, on: c.stage.on, id: c.stage.id, node: c.node });
   }
   if (!cols.length) return;
   for (const node of eased.keys()) if (!node.isConnected) eased.delete(node);
 
-  // Outside the pipe: the same heat, as a glow in a dark room.
-  const glow = pen.createLinearGradient(0, 0, length, 0), body = pen.createLinearGradient(0, 0, length, 0);
+  const body = pen.createLinearGradient(0, 0, length, 0);
   for (const c of cols) {
     const at = clamp((c.from + c.size / 2) / length, 0, 1), rgb = heatAt(hotNow[c.i]);
-    glow.addColorStop(at, css(rgb, 0.14)); body.addColorStop(at, c.on ? css(rgb) : css(rgb, 0.6));
+    body.addColorStop(at, c.on ? css(rgb) : css(rgb, 0.6));
   }
-  pen.fillStyle = glow;
-  pen.fillRect(0, 0, length, side ? wide : tall);
+  pen.clearRect(0, 0, length, side ? wide : tall);
 
   // The pipe: flat across each control, easing into the next.
   const edge = sign => {
@@ -872,12 +902,9 @@ function paint(now) {
   pen.fillStyle = body;
   pen.fill();
 
-  // Seams between stages, and a grip on the edge you pull.
+  // A grip on the edge you pull: everywhere until you have pulled one, then only where you are.
   for (const c of cols) {
-    if (c.from > 1 && c.focus) {
-      pen.fillStyle = 'rgb(255 255 255 / .16)';
-      pen.fillRect(c.from - 0.5, 0, 1, side ? wide : tall);
-    }
+    if (learned && c.id !== open && !c.node.matches(':hover,.pulled,:focus-visible')) continue;
     pen.fillStyle = '#f3f6f8';
     pen.beginPath();
     pen.roundRect(c.from + c.size / 2 - 13, middle + (side ? 1 : -1) * c.half - 2.5, 26, 5, 2.5);
@@ -885,7 +912,7 @@ function paint(now) {
   }
 
   // One stretch of sound across the whole screen, each part as it leaves that stage.
-  const data = seen.data, shown = 2000, slack = WATCH - shown;
+  const data = seen.data, shown = Math.min(1800, Math.round(length * 1.2)), slack = WATCH - shown;
   let first = 0, tallest = -1;
   for (let i = 1; i < slack; i++) if (data[i - 1] <= 0 && data[i] > 0) {
     let crest = 0;
@@ -904,16 +931,16 @@ function paint(now) {
     const c = cols[k], n = cols[k + 1], p = cols[k - 1], at = first + (x - start) / (end - start) * (shown - 2);
     let y = read(c.i, at), half = c.half;
     const left = x - c.from, right = c.from + c.size - x;
-    if (p && p.i !== c.i && left < blend) y += (read(p.i, at) - y) * (0.5 - left / blend / 2);
-    if (n && n.i !== c.i && right < blend) y += (read(n.i, at) - y) * (0.5 - right / blend / 2);
+    if (p && p.i !== c.i && left < blend) y += (read(p.i, at) - y) * clamp(0.5 - left / blend / 2, 0, 1);
+    if (n && n.i !== c.i && right < blend) y += (read(n.i, at) - y) * clamp(0.5 - right / blend / 2, 0, 1);
     // Follow the pipe's own curve.
-    const flat = c.size * 0.24, bend = t => t * t * (3 - 2 * t);
+    const flat = c.size * 0.24, bend = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
     if (p && left < flat) { const f = p.size * 0.24; half = p.half + (c.half - p.half) * bend((f + left) / (f + flat)); }
     if (n && right < flat) { const f = n.size * 0.24; half = c.half + (n.half - c.half) * bend((flat - right) / (f + flat)); }
     pen.lineTo(x, middle - half * 0.94 * y / (0.28 + 0.72 * Math.abs(y)));
   }
   pen.strokeStyle = '#1a0d0a';
-  pen.lineWidth = 3.2;
+  pen.lineWidth = 2.4;
   pen.lineJoin = 'round';
   pen.stroke();
 

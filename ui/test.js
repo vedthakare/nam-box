@@ -47,6 +47,7 @@ const tests = {
     assert(more > drive + 5, `${drive} then ${more}`);
     await page.click('#undo');
     assert.equal(await value(page, 'drive'), drive);
+    assert.equal(await page.textContent('#hint'), '', 'the hint goes once you know');
     await col(page, 'drive').click();
     await page.waitForTimeout(500);
     await pull(page, 'drive', 0, 60, 1);
@@ -59,10 +60,16 @@ const tests = {
   },
   async 'stages can be added, moved, turned off, removed and undone'(page) {
     const start = await kinds(page);
-    await page.getByLabel('Add a stage before Amp').click();
+    await page.click('#add');
+    await page.locator('#kinds button', { hasText: 'Echo' }).click();
+    assert.equal(await kinds(page), 'input gate boost drive amp cab echo room output');
+    await page.click('#undo');
+    // With a stage open, the new one goes right after it.
+    await col(page, 'drive').click();
+    await page.click('#add');
     await page.locator('#kinds button', { hasText: 'Boost' }).click();
     assert.equal(await kinds(page), 'input gate boost drive boost amp cab room output');
-    await page.click('text=Move earlier');
+    await page.click('#tools >> text=Earlier');
     assert.equal(await kinds(page), 'input gate boost boost drive amp cab room output');
     await page.click('text=Turn off');
     assert.equal(await page.locator('.stage.off').count(), 1);
@@ -126,7 +133,9 @@ const tests = {
     const model = fs.readFileSync(path.join(MODELS, 'wavenet_a1_standard.nam'));
     await page.route('https://raw.githubusercontent.com/**', route => { asked++; return asked === 1 ? route.abort() : route.fulfill({ body: model, headers: { 'access-control-allow-origin': '*' } }); });
     await page.click('#amps');
-    assert.equal(await page.locator('#amplist button b').count(), 17);
+    assert.equal(await page.locator('#amplist button b').count(), 7);
+    await page.click('#amptabs >> text=Clean');
+    assert.equal(await page.locator('#amplist button b').count(), 3);
     await page.click('#amplist >> text=Fender Twin Reverb');
     await page.waitForFunction(() => /did not load/.test(document.getElementById('ampsay').textContent));
     await page.click('#amplist >> text=Fender Twin Reverb');
@@ -202,8 +211,17 @@ const tests = {
     [1, 1].forEach((v, i) => wav.writeUInt16LE(v, 20 + i * 2)); wav.writeUInt32LE(48000, 24); wav.writeUInt32LE(96000, 28);
     wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(400, 40); wav.writeInt16LE(20000, 44);
     await page.setInputFiles('#irfile', { name: 'my cab.wav', mimeType: 'audio/wav', buffer: wav });
-    await page.waitForSelector('text=Use built-in cab');
-    assert.match(await text(page, '#hint'), /my cab.wav is your cab/);
+    await page.waitForFunction(() => /my cab.wav is your cab/.test(document.getElementById('hint').textContent));
+    await page.waitForTimeout(400);
+    await page.reload();
+    await page.waitForSelector('.stage');
+    await col(page, 'cab').click();
+    await page.click('[data-kind=cab] .name');
+    await page.waitForSelector('#cablist [aria-current=true] >> text=my cab.wav');
+    await page.click('#cablist >> text=Built-in cab');
+    await page.waitForSelector('#cablist [aria-current=true] >> text=Built-in cab');
+    await page.click('#cablist .gone');
+    assert.equal(await page.locator('#cablist button').count(), 1);
   },
   async 'rigs switch, save and survive a reload'(page) {
     await page.click('#rigs');
@@ -231,10 +249,17 @@ const tests = {
   },
   async 'upright phones pull sideways and nothing overflows'(page) {
     await page.setViewportSize({ width: 360, height: 740 });
+    await page.waitForTimeout(500); // the stages ease into their new places
     const drive = await value(page, 'drive');
     await pull(page, 'drive', 60, 0);
     assert(await value(page, 'drive') > drive + 5);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+    for (const kind of ['drive', 'amp', 'cab']) {
+      await col(page, kind).click();
+      await page.waitForTimeout(400);
+      assert(await page.$eval('#tools', t => t.scrollWidth <= t.clientWidth), `every ${kind} tool is in reach`);
+      await page.click('#tools .done');
+    }
     const off = await page.$$eval('header button', all => all.filter(b => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > 360).map(b => b.id));
     assert.deepEqual(off, []);
   },
