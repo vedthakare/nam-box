@@ -258,25 +258,27 @@ impl Effect for Clipper {
 const PROBE: [f32; 8] = [-54.0, -44.0, -34.0, -26.0, -18.0, -10.0, -2.0, 8.0];
 
 /// Loudness in dB for files that do not state it: how loudly five octaves of A, played
-/// together at about the level of a guitar, come out.
+/// together, come out. Played as a guitar would, and again as a drive pedal would, because
+/// an amp that stays clean gets much louder behind a pedal.
 fn measure_loudness(engine: &mut dyn AmpEngine, rate: f32) -> f32 {
+    let mut play = |level_db: f32| {
+        engine.reset();
+        let mut chord: Vec<f32> = (0..6144)
+            .map(|i| {
+                let turn = std::f32::consts::TAU * i as f32 / rate;
+                let notes = [110.0, 220.0, 440.0, 880.0, 1760.0].map(|hz| (turn * hz).sin());
+                notes.iter().sum::<f32>() * from_db(level_db)
+            })
+            .collect();
+        engine.process(&mut chord);
+        let tail = &chord[2048..];
+        let mean = tail.iter().sum::<f32>() / tail.len() as f32;
+        let power = tail.iter().map(|s| (s - mean).powi(2)).sum::<f32>() / tail.len() as f32;
+        10.0 * power.max(1e-12).log10()
+    };
+    let loudness = play(-31.0).max(play(-16.0) - 8.0);
     engine.reset();
-    let mut chord: Vec<f32> = (0..6144)
-        .map(|i| {
-            let turn = std::f32::consts::TAU * i as f32 / rate;
-            [110.0, 220.0, 440.0, 880.0, 1760.0]
-                .map(|hz| (turn * hz).sin())
-                .iter()
-                .sum::<f32>()
-                * from_db(-31.0)
-        })
-        .collect();
-    engine.process(&mut chord);
-    engine.reset();
-    let tail = &chord[2048..];
-    let mean = tail.iter().sum::<f32>() / tail.len() as f32;
-    let power = tail.iter().map(|s| (s - mean).powi(2)).sum::<f32>() / tail.len() as f32;
-    10.0 * power.max(1e-12).log10()
+    loudness
 }
 
 /// A capture made ready to play: levelled, and measured for how it squashes.
