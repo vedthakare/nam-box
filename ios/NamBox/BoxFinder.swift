@@ -196,8 +196,10 @@ final class Knock: @unchecked Sendable { // everything happens on `queue`
         connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, ended, error in
             guard let self else { return }
             heard.append(data ?? Data())
-            if heard.starts(with: Data("HTTP/1.1 200".utf8)), let gap = heard.firstRange(of: Data("\r\n\r\n".utf8)),
-               let hello = try? JSONDecoder().decode(Hello.self, from: Data(heard[gap.upperBound...])), hello.box == "nam-box" {
+            // Only the braces matter, whether the answer comes whole or in chunks.
+            if heard.starts(with: Data("HTTP/1.1 200".utf8)), let first = heard.firstIndex(of: UInt8(ascii: "{")),
+               let last = heard.lastIndex(of: UInt8(ascii: "}")), first < last,
+               let hello = try? JSONDecoder().decode(Hello.self, from: Data(heard[first...last])), hello.box == "nam-box" {
                 finish(.box(version: hello.version))
             } else if ended || error != nil || heard.count > 4096 {
                 finish(.nobody)

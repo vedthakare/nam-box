@@ -1,10 +1,11 @@
 # The iPhone app
 
-It finds the box over the box's own Wi-Fi and shows the amp. It needs no internet, so it works in
-the middle of nowhere. Without a box, **Play without the box** runs the whole amp on the phone.
+It connects to the box over Bluetooth and shows the amp. You tap **Pair** once, and after that it
+connects by itself. It needs no internet and no Wi-Fi, so it works in the middle of nowhere. Without a box, **Play without the box** runs the whole amp on the phone.
 
-**It has only run on a simulated iPhone 18 Pro, against a stand-in box.** No real phone or Pi has
-been tried yet.
+**It has only run on simulated iPhones, against a stand-in box.** They have no Bluetooth, so the
+tests carry the same packets another way, and pairing itself has never been tried. No real phone
+or Pi has been tried yet.
 
 ## Put it on your iPhone
 
@@ -36,29 +37,38 @@ Share > **Add to Home Screen**. That gives you the same amp without the app's to
 ## Use it
 
 1. Turn the box on and give it about a minute.
-2. The first time, open Settings > Wi-Fi on the iPhone, pick the network that starts with
-   `nam-box-` and type its password. The box prints both when you set it up, and
-   `nam-box-wifi` on the Pi shows them again.
-3. Open the app and allow it to use the local network.
+2. Open the app near the box, tap **Pair**, and say yes when the iPhone asks about Bluetooth and
+   about pairing.
 
-After that the iPhone can join by itself when none of your other networks is near. It may prefer
-a network that has internet, so if the app keeps looking, check which Wi-Fi you are on.
+From then on, open the app and it connects by itself. The box pairs with one phone. To add another,
+tap **Live** on the first, then **Pair another phone**, and pair the second within two minutes.
 
-The app does not join the Wi-Fi for you. That takes a special permission from Apple that this
-project leaves out, so that it installs with any account.
+### Over Wi-Fi instead
+
+Wi-Fi shows the moving signal in finer detail and sends your own `.nam` files faster. Tap **Use
+Wi-Fi instead** in the app and allow the local network. In Settings > Wi-Fi, pick the network that
+starts with `nam-box-` and type its password. The box prints both when you set it up, and
+`nam-box-wifi` on the Pi shows them again. The app does not join the Wi-Fi for you.
+
+The app then uses whichever it finds first. The iPhone may prefer a network that has internet, so
+if the app stays on Bluetooth, check which Wi-Fi you are on.
 
 ## How it works
 
-- `BoxFinder.swift` asks `10.42.0.1` and `nam-box.local` for `/hello` until one answers as a box,
-  then every 3 seconds to notice when it goes away.
-- `AmpScreen.swift` shows the page the box serves, so the app never falls behind the box. It adds
-  taps you can feel. The screen stays on while the box is connected.
+- `BoxFinder.swift` decides which way to reach the box, asks `/hello` to be sure it is one, and
+  notices when it goes away.
+- `Radio.swift` finds the box over Bluetooth, pairs and connects again whenever it can.
+- `Tunnel.swift` lets the page reach the box over that link as if it were a website on the phone.
+  [docs/bluetooth.md](../docs/bluetooth.md) describes what is sent.
+- `AmpScreen.swift` shows the amp and adds taps you can feel. On Wi-Fi the page comes from the
+  box. Over Bluetooth it is the copy in the app. The screen stays on while the box is connected.
 - `Search.swift` is what you see until then.
-- `NamBox/nam-box.html` is the copy for playing without the box. After changing `ui/`, renew it:
-  `cargo run -p ui -- --build && cp target/nam-box.html ios/NamBox/`
+- `NamBox/nam-box.html` is that copy, also used for playing without the box. After changing `ui/`,
+  renew it: `cargo run -p ui -- --build && cp target/nam-box.html ios/NamBox/`
 
 ## Test it
 
 `.github/workflows/ios.yml` builds the app and drives it on GitHub's Macs, and keeps screenshots.
 To try it in the simulator on your own Mac, run `node ios/test/box.js` and launch the app with
-the arguments `-box 127.0.0.1:8080`.
+the arguments `-link 127.0.0.1:8081`, then tap **Pair**. The `-link` argument only works in debug
+builds.
