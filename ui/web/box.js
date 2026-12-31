@@ -26,6 +26,14 @@ class BoxLink {
     socket.onmessage = ({ data }) => typeof data === 'string' ? this.hear(JSON.parse(data)) : this.see(data);
     socket.onclose = () => { this.state(false); setTimeout(() => this.open(), 1000); };
   }
+  /** Drop the connection, dead or alive, and make another. */
+  refresh() {
+    this.socket.onopen = this.socket.onmessage = null;
+    if (this.socket.readyState === WebSocket.CLOSED) return; // already trying
+    this.socket.onclose = null;
+    this.socket.close();
+    this.open();
+  }
   send(ask, seq) {
     if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ seq, ask }));
   }

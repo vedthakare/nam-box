@@ -5,7 +5,7 @@
 *{box-sizing:border-box;margin:0;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{display:flex;flex-direction:column;height:100dvh;background:var(--deep);color:var(--paper);overflow:hidden;
+body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:flex;flex-direction:column;height:100dvh;background:var(--deep);color:var(--paper);overflow:hidden;
   font:500 1rem/1.4 Anybody,system-ui,sans-serif;font-stretch:88%;-webkit-tap-highlight-color:transparent;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button,input,select{font:inherit;color:inherit;font-stretch:inherit}
@@ -42,7 +42,8 @@ header{display:flex;align-items:center;gap:1rem;padding:.4rem .6rem;flex:none}
 #livefacts{margin-top:.6rem;font-variant-numeric:tabular-nums}
 
 main{position:relative;flex:1;min-height:0}
-#signal{position:absolute;inset:0;width:100%;height:100%}
+/* The pipe runs on beside the camera when the phone lies on its side. */
+#signal{--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);position:absolute;top:0;left:calc(-1*var(--l));width:calc(100% + var(--l) + var(--r));height:100%}
 #chain{position:absolute;inset:0;display:flex;overflow:auto hidden;scrollbar-width:none;overscroll-behavior:contain}
 #chain::-webkit-scrollbar{display:none}
 .stage{position:relative;display:flex;flex:var(--n) 0 calc(var(--n)*var(--least));--least:5.1rem;transition:flex .32s var(--ease)}
@@ -71,7 +72,8 @@ footer{display:grid;grid-template-columns:1fr minmax(18rem,24rem) 1fr;align-item
 #tools :first-child{margin-left:auto}
 #tools .done{position:sticky;right:0;margin-left:.4rem;background:var(--paper);color:var(--deep);font-weight:700;box-shadow:-10px 0 10px var(--deep)}
 
-dialog{width:min(100% - 1rem,34rem);max-height:calc(100dvh - 1rem);margin:auto auto .5rem;border:0;border-radius:20px;padding:0 1rem 1rem;background:var(--slab);color:var(--paper);overflow:auto;overscroll-behavior:contain}
+dialog{--below:max(.5rem,env(safe-area-inset-bottom));--beside:calc(1rem + 2*max(env(safe-area-inset-left),env(safe-area-inset-right)));
+  width:min(100% - var(--beside),34rem);max-height:calc(100dvh - .5rem - env(safe-area-inset-top) - var(--below));margin:auto auto var(--below);border:0;border-radius:20px;padding:0 1rem 1rem;background:var(--slab);color:var(--paper);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#0a0d10b3}
 dialog[open]{animation:rise .24s var(--ease)}
 @keyframes rise{from{transform:translateY(1.5rem);opacity:0}}
@@ -85,6 +87,7 @@ dialog p{margin-top:.5rem}dialog p:empty{display:none}
 .row>.main{flex:1 0 auto}
 label{display:block;margin:1rem 0 .4rem;font-size:.95rem;color:var(--soft)}
 #saverig label{margin-inline:0}
+input{user-select:text;-webkit-user-select:text}
 input,select{width:100%;min-height:44px;padding:0 .8rem;border:1px solid var(--soft);border-radius:10px;background:var(--deep)}
 .row input{flex:3 1 9rem;width:auto}
 dialog select{width:calc(100% - 1rem)}
@@ -102,7 +105,7 @@ dialog>form[method=dialog] .main{min-width:7rem}
 .list [aria-current=true]::after{content:"";position:absolute;right:1.1rem;top:50%;width:.45rem;height:.85rem;margin-top:-.6rem;border:solid var(--paper);border-width:0 3px 3px 0;transform:rotate(45deg)}
 .list [aria-current=true] small{color:var(--paper)}
 .fine{font-size:.9rem;color:var(--soft)}
-#ampsay,#outsay{color:var(--warn)}
+#ampsay,#outsay.bad{color:var(--warn)}
 #outfind,#ampsize,#pickcab{margin-top:.6rem}#outfind,#ampsize{background:var(--lift)}
 #tuner{text-align:center}
 #note{margin:0;font-size:min(9rem,30dvh);line-height:1;font-weight:800;color:var(--soft)}
@@ -131,7 +134,7 @@ dialog>form[method=dialog] .main{min-width:7rem}
 }
 @media (orientation:landscape) and (max-height:430px){
   header,footer{padding-block:.15rem}footer{min-height:3rem}
-  #shelf,#ampsheet,#rigsheet{width:min(100% - 1rem,46rem)}
+  #shelf,#ampsheet,#rigsheet{width:min(100% - var(--beside),46rem)}
   #kinds,#amplist,#riglist{display:grid;grid-template-columns:1fr 1fr;gap:0 .5rem}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
