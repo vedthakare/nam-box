@@ -10,6 +10,8 @@ struct AmpScreen: UIViewRepresentable {
         case builtIn
     }
     let page: Page
+    /// Whether the search is in front of it.
+    var covered = false
     /// Called when there is something to show.
     var ready: () -> Void = {}
 
@@ -39,7 +41,9 @@ struct AmpScreen: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func updateUIView(_ view: WKWebView, context: Context) {
+        view.accessibilityElementsHidden = covered
+    }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Keeper) {
         coordinator.view = nil

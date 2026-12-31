@@ -59,8 +59,8 @@ final class NamBoxTests: XCTestCase {
         // Muting makes the stand-in vanish for 20 seconds.
         onPage("Mute").tap()
         expect(app.staticTexts["Looking for your box"], within: 18, "it notices the box is gone")
-        expect(live, within: 30, "and comes back by itself")
-        XCTAssertFalse(app.staticTexts["Looking for your box"].exists)
+        XCTAssert(app.staticTexts["Looking for your box"].waitForNonExistence(timeout: 40), "and that it is back")
+        expect(live, within: 10, "with its screen as it was")
         photo("5 back again")
     }
 

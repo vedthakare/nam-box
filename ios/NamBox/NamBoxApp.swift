@@ -37,10 +37,9 @@ struct Home: View {
             } else {
                 // The page stays put behind the search, so a box that comes back is there at once.
                 if let address = finder.latest {
-                    AmpScreen(page: .box(address)) { loaded = address }
+                    AmpScreen(page: .box(address), covered: !here) { loaded = address }
                         .id(address)
                         .ignoresSafeArea()
-                        .accessibilityHidden(!here)
                 }
                 if !here {
                     Search(blocked: finder.blocked) { alone = true }
