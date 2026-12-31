@@ -28,6 +28,9 @@ output is a 32-bit float WAV. Captures to try are at [TONE3000](https://www.tone
   [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), and the
   [comparison results](reference/README.md).
 
+- `hardware/audio-board/`: the [custom audio and control boards](hardware/audio-board/README.md),
+  as KiCad 10 projects with parts list and fabrication files. Not built or measured yet.
+
 ## Test
 
     cargo test --release

@@ -1,0 +1,3 @@
+(sym_lib_table (version 7)
+  (lib (name "nambox")(type "KiCad")(uri "${KIPRJMOD}/../lib/nambox.kicad_sym")(options "")(descr ""))
+)
