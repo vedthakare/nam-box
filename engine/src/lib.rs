@@ -22,6 +22,9 @@ pub trait AmpEngine: Send {
     /// For a multi-size model, trade quality for speed: 0.0 is the smallest size and
     /// 1.0 the largest. Returns `false` if the model has only one size.
     fn set_size(&mut self, size: f32) -> bool;
+
+    /// How loud the capture is on NAM's standard test signal, in dB, if the file says.
+    fn loudness(&self) -> Option<f32>;
 }
 
 /// Why a model could not be loaded.
@@ -32,6 +35,8 @@ pub enum EngineError {
         path: PathBuf,
         source: Box<dyn std::error::Error + Send + Sync>,
     },
+    #[error("not a usable capture: {0}")]
+    Parse(Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// Load a `.nam` file, ready to process audio.
@@ -42,6 +47,14 @@ pub fn load(path: &Path) -> Result<Box<dyn AmpEngine>, EngineError> {
             path: path.into(),
             source: source.into(),
         }),
+    }
+}
+
+/// Load the contents of a `.nam` file, for hosts that have no file system.
+pub fn load_bytes(bytes: &[u8]) -> Result<Box<dyn AmpEngine>, EngineError> {
+    match nam_rs_backend::NamRsEngine::from_bytes(bytes) {
+        Ok(engine) => Ok(Box::new(engine)),
+        Err(source) => Err(EngineError::Parse(source.into())),
     }
 }
 
