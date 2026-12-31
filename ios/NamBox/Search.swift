@@ -2,16 +2,24 @@ import SwiftUI
 
 /// What to do while the box is out of reach.
 struct Search: View {
-    let blocked: Bool
+    let finder: BoxFinder
     let playAlone: () -> Void
     @State private var slow = false // whether it is taking long enough to explain
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 24) {
                 Signal().frame(height: 150).padding(.horizontal, -24)
-                Text("Looking for your box").font(.largeTitle.bold())
-                if blocked { refused } else if slow { steps }
+                Text(title).font(.largeTitle.bold())
+                if let trouble { Text(trouble.text).foregroundStyle(Color.warn).font(.title3) } else { advice }
+                if offersPairing { main(finder.paired || trouble != nil ? "Pair again" : "Pair", finder.pair) }
+                if trouble?.settings == true { main("Open Settings", settings) }
+                if finder.wifi {
+                    if slow || !finder.paired { wifi }
+                } else if !searching || slow {
+                    Button("Use Wi-Fi instead", action: finder.useWifi).fontWeight(.semibold).frame(minHeight: 44)
+                }
             }
             .padding(24)
             .frame(maxWidth: 560, alignment: .leading)
@@ -29,44 +37,76 @@ struct Search: View {
             .background(Color.deep)
         }
         .foregroundStyle(Color.paper)
-        .task {
-            try? await Task.sleep(for: .seconds(3))
-            withAnimation { slow = true }
+        .task(id: searching) {
+            slow = false
+            guard searching else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { withAnimation { slow = true } }
         }
     }
 
-    private var steps: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            step(1, "Turn the box on", "It needs about a minute to start.")
-            step(2, "Join its Wi-Fi", "In Settings > Wi-Fi, pick the network that starts with nam-box. The password is only needed the first time.")
-            Text("The box has no internet, and it doesn't need any. If your iPhone asks, keep using its Wi-Fi.")
+    private var searching: Bool { finder.paired || finder.wifi || [.looking, .pairing, .up].contains(finder.line) }
+    private var title: String { searching ? "Looking for your box" : "Connect your box" }
+    private var offersPairing: Bool {
+        switch finder.line {
+        case .off: !finder.paired
+        case .refused, .forgotten: true
+        case .looking: finder.paired && slow
+        default: false
+        }
+    }
+
+    /// What is in the way, and whether Settings is the place to fix it.
+    private var trouble: (text: String, settings: Bool)? {
+        switch finder.outdated {
+        case .app: return ("The box is newer than this app. Install the app again from your Mac.", false)
+        case .box: return ("This app is newer than the box. Update the box, or use its Wi-Fi.", false)
+        case nil: break
+        }
+        switch finder.line {
+        case .refused: return ("Pairing did not work. Tap Pair again and say yes when your iPhone asks. If another phone is already paired, open Live on that phone and tap Pair another phone first.", false)
+        case .forgotten: return ("The box has forgotten this iPhone. In Settings > Bluetooth, tap the (i) beside Nam box, then Forget This Device. Then pair again.", false)
+        case .switchedOff: return ("Bluetooth is off. Turn it on in Control Center or Settings.", false)
+        case .denied: return ("Your iPhone is not letting this app use Bluetooth. Turn it on for Nam box in Settings.", true)
+        case .unsupported where !finder.wifi: return ("This device has no Bluetooth that the box can use. Use Wi-Fi instead.", false)
+        default: break
+        }
+        if finder.blocked { return ("Your iPhone is not letting this app reach the box. Turn on Local Network for Nam box in Settings.", true) }
+        return nil
+    }
+
+    @ViewBuilder private var advice: some View {
+        if finder.line == .pairing {
+            note("Say yes when your iPhone asks to pair.")
+        } else if !searching {
+            note("Turn the box on, give it a minute, and hold your iPhone near it. You only pair once.")
+        } else if slow || !finder.paired {
+            note(finder.paired ? "Turn the box on. It needs about a minute to start, and then your iPhone connects by itself."
+                : "Turn the box on if it is off. It needs about a minute to start.")
+        }
+    }
+    private func note(_ text: String) -> some View {
+        Text(text).foregroundStyle(Color.soft).font(.title3)
+    }
+
+    private var wifi: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("On Wi-Fi").fontWeight(.semibold)
+            Text("In Settings > Wi-Fi, pick the network that starts with nam-box. The password is only needed the first time. The box has no internet, so if your iPhone asks, keep using its Wi-Fi.")
                 .foregroundStyle(Color.soft)
-        }
-        .transition(.opacity)
-    }
-
-    private var refused: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Your iPhone is not letting this app reach the box. Turn on Local Network for Nam box in Settings.")
-                .foregroundStyle(Color.warn)
-            Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            }
-            .fontWeight(.semibold)
-            .frame(minHeight: 44)
-        }
-    }
-
-    private func step(_ number: Int, _ title: String, _ about: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Text("\(number)").foregroundStyle(Color.soft).monospacedDigit()
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).fontWeight(.semibold)
-                Text(about).foregroundStyle(Color.soft)
-            }
         }
         .font(.title3)
         .accessibilityElement(children: .combine)
+    }
+
+    private func main(_ name: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Text(name).fontWeight(.bold).foregroundStyle(Color.deep).frame(maxWidth: .infinity, minHeight: 50)
+        }
+        .background(Color.paper, in: .rect(cornerRadius: 14))
+    }
+    private func settings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
 }
 

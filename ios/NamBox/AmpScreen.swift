@@ -2,7 +2,8 @@ import AVFoundation
 import SwiftUI
 import WebKit
 
-/// The amp. The box serves its own screen, so the app always matches the box's version.
+/// The amp. On Wi-Fi the box serves its own screen. Over Bluetooth that would take half a minute, so
+/// the copy in the app is used.
 struct AmpScreen: UIViewRepresentable {
     enum Page: Equatable {
         case box(Address)
@@ -78,6 +79,8 @@ struct AmpScreen: UIViewRepresentable {
         private let end = UIImpactFeedbackGenerator(style: .rigid)
         private let notch = UISelectionFeedbackGenerator()
 
+        private static let copy = Bundle.main.url(forResource: "nam-box", withExtension: "html")
+
         init(_ page: Page, _ ready: @escaping () -> Void) {
             self.page = page
             self.ready = ready
@@ -87,9 +90,15 @@ struct AmpScreen: UIViewRepresentable {
             switch page {
             case .box(let address):
                 guard let url = address.url else { return }
+                if address.bluetooth {
+                    guard let page = Self.copy.flatMap({ try? String(contentsOf: $0, encoding: .utf8) }) else { return }
+                    let marked = page.replacingOccurrences(of: "<html lang=\"en\">", with: "<html lang=\"en\" data-box=\"slow\">")
+                    view?.loadHTMLString(marked, baseURL: url)
+                    return
+                }
                 view?.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
             case .builtIn:
-                guard let file = Bundle.main.url(forResource: "nam-box", withExtension: "html") else { return }
+                guard let file = Self.copy else { return }
                 view?.loadFileURL(file, allowingReadAccessTo: file)
             }
         }

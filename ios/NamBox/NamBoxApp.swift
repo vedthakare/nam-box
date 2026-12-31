@@ -42,14 +42,14 @@ struct Home: View {
                         .ignoresSafeArea()
                 }
                 if !here {
-                    Search(blocked: finder.blocked) { alone = true }
+                    Search(finder: finder) { alone = true }
                         .background(Color.deep.ignoresSafeArea())
                         .transition(.opacity)
                 }
             }
         }
         .animation(.easeOut(duration: 0.25), value: here)
-        .task(id: phase) { if phase == .active { await finder.watch() } }
+        .task(id: phase == .background) { if phase != .background { await finder.watch() } }
         .onChange(of: here && !alone, initial: true) { _, on in
             UIApplication.shared.isIdleTimerDisabled = on // it sits in the box's dock as a control panel
         }

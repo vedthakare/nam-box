@@ -41,9 +41,13 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test -project ios/NamBox.xcodeproj -scheme NamBox -resultBundlePath result.xcresult \
-            -destination 'platform=iOS Simulator,name=${{ matrix.phone }}' 2>&1 | grep -vE '^    (cd|export|/)' | grep -vE 'Checking|Capturing element' | tail -300
-      - name: The pull reached the box
-        run: grep -E 'ASK .*"set":\[2,0,' box.log
+            -destination 'platform=iOS Simulator,name=${{ matrix.phone }}' 2>&1 | grep -vE '^    (cd|export|/)' | grep -vE 'Checking|Capturing element' | tail -400
+      - name: What was done reached the box
+        run: |
+          grep -E 'ASK link .*"set":\[2,0,' box.log
+          grep -E 'ASK wifi .*"set":\[2,0,' box.log
+          grep 'POST /amps/twin.json' box.log
+          ! grep WRONG box.log
       - name: Keep the screenshots
         if: always()
         run: |

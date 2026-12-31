@@ -108,6 +108,7 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Nam box";
 				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "This is how the app reaches your amp box.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "This is how the app reaches your amp box.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Lets you play a guitar straight through this phone, without the box.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -126,6 +127,7 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Nam box";
 				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "This is how the app reaches your amp box.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "This is how the app reaches your amp box.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Lets you play a guitar straight through this phone, without the box.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

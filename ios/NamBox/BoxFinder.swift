@@ -6,6 +6,8 @@ import Observation
 struct Address: Hashable {
     var host: String
     var port: UInt16 = 80
+    /// Whether this is the phone's own end of the tunnel, with a page of its own to load there.
+    var bluetooth = false
 
     init(_ text: String) {
         let parts = text.split(separator: ":", maxSplits: 1)
@@ -18,9 +20,26 @@ struct Address: Hashable {
 /// Finds the box, and notices when it goes away. No internet is needed at any point.
 @MainActor @Observable
 final class BoxFinder {
+    /// Which side has to be updated before the two understand each other again.
+    enum Outdated { case app, box }
+    /// What the page inside this app speaks. See docs/bluetooth.md.
+    private static let version = 1
+
     private(set) var found: Address? { didSet { latest = found ?? latest } }
     /// Where the box was last seen.
     private(set) var latest: Address?
+    /// How it stands with Bluetooth.
+    private(set) var line = LineState.off
+    private(set) var outdated: Outdated?
+    /// Whether a box was ever paired, so that the app may look for it by itself.
+    private(set) var paired = UserDefaults.standard.bool(forKey: "paired") {
+        didSet { UserDefaults.standard.set(paired, forKey: "paired") }
+    }
+    /// Whether to look for the box on Wi-Fi as well. Off until somebody wants it, because looking
+    /// makes the iPhone ask about the local network.
+    private(set) var wifi = UserDefaults.standard.bool(forKey: "wifi") {
+        didSet { UserDefaults.standard.set(wifi, forKey: "wifi") }
+    }
     /// Whether the iPhone is refusing this app the local network.
     private(set) var blocked = false
 
@@ -28,35 +47,91 @@ final class BoxFinder {
     /// `-box host:port` looks there instead, for trying it in the simulator.
     private let places: [Address] = UserDefaults.standard.string(forKey: "box").map { [Address($0)] }
         ?? [Address("10.42.0.1"), Address("nam-box.local")]
+    private let tunnel = Tunnel()
+    private let way: Line
+    private var port: UInt16?
+    private var trying = false // whether `way` is at work
 
-    /// Runs until cancelled, which happens whenever the app leaves the screen.
+    init() {
+        var way: Line = Radio(tunnel)
+        #if DEBUG
+        if let place = UserDefaults.standard.string(forKey: "link") { way = Cable(tunnel, to: Address(place)) }
+        #endif
+        self.way = way
+        way.tell = { [weak self] state in Task { @MainActor in self?.hear(state) } }
+    }
+
+    /// Look for a box nearby. The iPhone asks to pair if it has not met that box yet.
+    func pair() {
+        outdated = nil
+        trying = true
+        way.start(anew: true)
+    }
+    func useWifi() { wifi = true }
+
+    private func hear(_ state: LineState) {
+        line = state
+        switch state {
+        case .up: paired = true
+        case .refused, .forgotten: trying = false
+        default: break
+        }
+    }
+
+    private var bluetooth: Address? {
+        guard line == .up, let port else { return nil }
+        var here = Address("127.0.0.1:\(port)")
+        here.bluetooth = true
+        return here
+    }
+
+    /// Runs until cancelled, which happens whenever the app leaves the screen. The iPhone would
+    /// stop the app then, and lose whatever the box sends, so Bluetooth is let go of properly.
     func watch() async {
+        port = await tunnel.listen()
+        defer {
+            way.stop()
+            trying = false
+            tunnel.close()
+        }
         var misses = 0, refusals = 0
         while !Task.isCancelled {
             if let here = found {
-                // One lost answer is only Wi-Fi being Wi-Fi. The page reconnects by itself then.
-                misses = await Knock.on(here) == .box ? 0 : misses + 1
+                // One lost answer is only the air being busy. The page reconnects by itself then.
+                let near = here.bluetooth ? here == bluetooth : await Knock.on(here).isBox
                 if Task.isCancelled { return }
+                misses = near ? 0 : misses + 1
                 if misses >= 3 { found = nil; misses = 0 }
             } else {
-                let answers = await knockEverywhere()
+                if paired, !trying, line == .off { trying = true; way.start(anew: false) }
+                let near = [bluetooth].compactMap { $0 } + (wifi ? places : [])
+                let answers = await knock(on: near)
                 if Task.isCancelled { return }
-                found = places.first { answers[$0] == .box }
-                // The iPhone also refuses while its own question is still on the screen.
                 refusals = answers.values.contains(.refused) ? refusals + 1 : 0
-                blocked = refusals >= 3
+                blocked = refusals >= 3 // it also refuses while its own question is on the screen
+                found = near.first { fits($0, answers[$0]) }
+                // The box's one radio has enough to do without both.
+                if let found, !found.bluetooth, trying { trying = false; way.stop() }
             }
             try? await Task.sleep(for: .seconds(found == nil || misses > 0 ? 1 : 3))
         }
     }
 
-    private func knockEverywhere() async -> [Address: Knock.Answer] {
+    /// Over Wi-Fi the page comes from the box, so any box fits. The page in this app may not.
+    private func fits(_ place: Address, _ answer: Knock.Answer?) -> Bool {
+        guard case .box(let version) = answer else { return false }
+        guard place.bluetooth, version != Self.version else { outdated = nil; return true }
+        outdated = version > Self.version ? .app : .box
+        return false
+    }
+
+    private func knock(on places: [Address]) async -> [Address: Knock.Answer] {
         await withTaskGroup(of: (Address, Knock.Answer).self) { group in
             for place in places { group.addTask { (place, await Knock.on(place)) } }
             var answers: [Address: Knock.Answer] = [:]
             for await (place, answer) in group {
                 answers[place] = answer
-                if answer == .box { group.cancelAll(); break }
+                if answer.isBox { group.cancelAll(); break }
             }
             return answers
         }
@@ -66,7 +141,11 @@ final class BoxFinder {
 /// One `GET /hello`. It uses Network rather than URLSession because only Network says when the
 /// iPhone itself is refusing the local network.
 final class Knock: @unchecked Sendable { // everything happens on `queue`
-    enum Answer { case box, nobody, refused }
+    enum Answer: Equatable {
+        case box(version: Int), nobody, refused
+        var isBox: Bool { if case .box = self { true } else { false } }
+    }
+    private struct Hello: Decodable { var box: String, version: Int }
 
     static func on(_ place: Address) async -> Answer {
         guard let port = NWEndpoint.Port(rawValue: place.port), !place.host.isEmpty else { return .nobody }
@@ -117,10 +196,14 @@ final class Knock: @unchecked Sendable { // everything happens on `queue`
         connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, ended, error in
             guard let self else { return }
             heard.append(data ?? Data())
-            let text = String(decoding: heard, as: UTF8.self).filter { !$0.isWhitespace }
-            if text.hasPrefix("HTTP/1.1200"), text.contains("\"box\":\"nam-box\"") { finish(.box) }
-            else if ended || error != nil || heard.count > 4096 { finish(.nobody) }
-            else { listen() }
+            if heard.starts(with: Data("HTTP/1.1 200".utf8)), let gap = heard.firstRange(of: Data("\r\n\r\n".utf8)),
+               let hello = try? JSONDecoder().decode(Hello.self, from: Data(heard[gap.upperBound...])), hello.box == "nam-box" {
+                finish(.box(version: hello.version))
+            } else if ended || error != nil || heard.count > 4096 {
+                finish(.nobody)
+            } else {
+                listen()
+            }
         }
     }
 
