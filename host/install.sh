@@ -40,7 +40,10 @@ sudo install -m 644 -t /opt/nam-box target/nam-box.html
 sudo install -m 644 -D -t /opt/nam-box/amps target/amps/*.json
 sudo install host/wifi.sh /usr/local/bin/nam-box-wifi
 sudo install -m 644 -t /etc/systemd/system host/nam-box.service
+# Ask the box, rather than refuse, when a phone that was removed wants to pair again.
+sudo sed -i 's/^#* *JustWorksRepairing *=.*/JustWorksRepairing = confirm/' /etc/bluetooth/main.conf
 sudo rfkill unblock bluetooth || true
+sudo systemctl restart bluetooth
 sudo systemctl daemon-reload
 sudo systemctl enable --now nam-box
 sudo nam-box-wifi setup

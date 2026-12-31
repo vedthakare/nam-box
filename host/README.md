@@ -23,9 +23,26 @@ the interface can be plugged in at any time. `nam-host --list` shows what it can
 options, such as `OPTIONS="--device hw:CARD=USB,DEV=0 --input 2"`, in `/etc/default/nam-box`
 and run `sudo systemctl restart nam-box`. `nam-host --help` lists them.
 
+## Phones over Bluetooth
+
+The iPhone app finds the box by itself and controls it over Bluetooth, so the phone stays on its
+usual Wi-Fi or mobile data. The iPhone asks to pair the first time. The box agrees while no phone
+is paired. After that, open **Live** and tap **Pair another phone**, which lets one pair for two
+minutes. Do the same if you removed the box from the phone's Bluetooth settings.
+
+Nothing is typed, so the first phone to pair is trusted. Pair yours when you set the box up.
+
+Bluetooth is slower than Wi-Fi. The picture of the sound may move less smoothly, and your own amp
+files take longer to load. Ready-made amps are already on the box. The guitar's sound never
+goes through the phone.
+
+**This has not been tried on a Pi's radio or with a real phone.** That includes using a Bluetooth
+speaker at the same time. The tests stand in for Linux's Bluetooth service.
+[docs/bluetooth.md](../docs/bluetooth.md) describes what is sent.
+
 ## Its own Wi-Fi
 
-The box needs no internet and no other Wi-Fi. Every time it is switched on it starts a network
+This is the other way in, for phones without the app and for loading many files. The box needs no internet and no other Wi-Fi. Every time it is switched on it starts a network
 of its own, named `nam-box-` and four characters, and starts playing. The network has a random
 password, made on the Pi. Anyone who joins can control the box; there is no other password.
 Ready-made amps are kept on the box.
@@ -98,7 +115,8 @@ the value. To make fast turns go further, the board can send more clicks than we
 - `control.rs` holds the settings. Phones and knobs change them there, and every phone is told.
 - `server.rs` serves the page and one WebSocket for each phone. `ui/web/box.js` is the other end.
 - `wifi.sh` makes the box's network. `install.sh` puts it on the Pi as `nam-box-wifi`.
-- `bluetooth.rs` pairs through BlueZ. BlueALSA then makes the speaker a sound card.
+- `phones.rs` carries phones over Bluetooth to that same server.
+- `bluetooth.rs` pairs speakers through BlueZ. BlueALSA then makes the speaker a sound card.
 
 ## Try it without a Pi
 

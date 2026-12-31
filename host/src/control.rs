@@ -130,7 +130,7 @@ pub struct Chores {
     pub side: Consumer<f32>,
 }
 
-fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     // A panic elsewhere leaves settings that are still worth playing with.
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }

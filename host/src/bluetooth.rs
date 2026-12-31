@@ -13,6 +13,8 @@ pub struct Speaker {
 
 #[cfg(target_os = "linux")]
 pub use linux::Bluetooth;
+#[cfg(target_os = "linux")]
+pub(crate) use linux::{speaker, Objects, ADAPTER, DEVICE};
 
 #[cfg(target_os = "linux")]
 mod linux {
@@ -24,17 +26,17 @@ mod linux {
     use zbus::{Connection, Proxy};
 
     type Result<T = ()> = std::result::Result<T, String>;
-    type Objects = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedValue>>>;
+    pub(crate) type Objects =
+        HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedValue>>>;
 
-    const DEVICE: &str = "org.bluez.Device1";
-    const ADAPTER: &str = "org.bluez.Adapter1";
+    pub(crate) const DEVICE: &str = "org.bluez.Device1";
+    pub(crate) const ADAPTER: &str = "org.bluez.Adapter1";
     const AGENT: &str = "/nambox/agent";
     /// The service that every speaker has: receiving stereo sound.
     const SPEAKER: &str = "0000110b-0000-1000-8000-00805f9b34fb";
     const SCAN: Duration = Duration::from_secs(12);
 
-    /// Answers BlueZ's questions while pairing. BlueZ only asks about pairings this box
-    /// began, because the box never lets others find it.
+    /// Answers BlueZ's questions about pairings this began. `phones.rs` answers for the rest.
     struct Agent;
 
     #[zbus::interface(name = "org.bluez.Agent1")]
@@ -180,7 +182,7 @@ mod linux {
     }
 
     /// Read a device's properties, if it is something that plays sound.
-    fn speaker(has: &HashMap<String, OwnedValue>) -> Option<Speaker> {
+    pub(crate) fn speaker(has: &HashMap<String, OwnedValue>) -> Option<Speaker> {
         let text = |key| has.get(key).and_then(|v| <&str>::try_from(v).ok());
         let flag = |key| has.get(key).is_some_and(|v| bool::try_from(v) == Ok(true));
         let services = has.get("UUIDs").and_then(|v| v.try_clone().ok());

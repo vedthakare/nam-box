@@ -149,6 +149,47 @@ const tests = {
       assert.equal((await fetch(`${URL}/amps/${file}`)).status, status, file);
     }
   },
+  async 'over Bluetooth the page asks for little and still shows everything'(a, b) {
+    const page = (await (await fetch(URL)).text()).replace('data-box>', 'data-box="slow">');
+    await a.route(`${URL}/`, route => route.fulfill({ body: page, contentType: 'text/html' }));
+    const sizes = [], sent = [];
+    a.on('websocket', socket => socket.on('framereceived', ({ payload }) => { if (typeof payload !== 'string') sizes.push(payload.length); }));
+    a.on('request', request => { if (/amps|captures/.test(request.url())) sent.push(`${request.method()} ${new global.URL(request.url()).pathname}`); });
+    await a.goto(URL);
+    await a.waitForSelector('.stage');
+    await until(async () => sizes.length > 30, true, 'pictures arrive');
+    const small = sizes.slice(5, 30);
+    assert(Math.max(...small) < 1500, `pictures of ${small}`);
+    // The same sound looks the same as on a fast connection: dark along the pipe, on every stage.
+    const drawn = phone => phone.evaluate(() => {
+      const c = document.getElementById('signal'), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      const rows = new Set();
+      let missing = 0;
+      for (let x = Math.floor(c.width * 0.1); x < c.width * 0.9; x++) {
+        let dark = false;
+        for (let y = 0; y < c.height; y++) {
+          const at = (y * c.width + x) * 4;
+          if (data[at + 3] > 200 && data[at] < 60 && data[at + 1] < 40) { dark = true; rows.add(y); }
+        }
+        if (!dark) missing++;
+      }
+      return { missing, tall: rows.size };
+    });
+    const [slow, fast] = [await drawn(a), await drawn(b)];
+    assert(slow.missing <= fast.missing + 5 && slow.tall > 10, JSON.stringify({ slow, fast }));
+    await a.click('#amps');
+    await a.click('#amptabs >> text=Clean');
+    await a.click('#amplist >> text=JCM2000');
+    await until(() => text(b, '[data-kind=amp] .col >> nth=0 >> b'), 'JCM clean');
+    assert.deepEqual(sent, ['POST /amps/jcm2000-clean.json']);
+    await a.click('#ampsheet >> text=Done');
+    await a.click('header >> text=Tune');
+    await until(async () => /^[A-G]/.test(await text(a, '#note')), true, 'the tuner hears a note');
+    await a.click('#tuner >> text=Done');
+    await a.click('#live');
+    await a.click('#addphone');
+    await until(async () => /two minutes/.test(await text(a, '#livenote')), true);
+  },
   async 'the phone app can tell that this is the box'() {
     const hello = await (await fetch(`${URL}/hello`)).json();
     assert.equal(hello.box, 'nam-box');
@@ -201,8 +242,9 @@ const tests = {
 (async () => {
   fs.mkdirSync(path.join(data, 'ready'));
   fs.copyFileSync(path.join(MODELS, 'A2.nam'), path.join(data, 'ready/ac15.json'));
+  fs.copyFileSync(path.join(MODELS, 'wavenet_a1_standard.nam'), path.join(data, 'ready/jcm2000-clean.json'));
   await start();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'] }); // one test swaps the page
   let failed = 0;
   for (const [name, test] of Object.entries(tests).filter(([name]) => name.includes(process.argv[2] ?? ''))) {
     const errors = [], phones = [];
