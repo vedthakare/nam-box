@@ -1,6 +1,6 @@
 // A stand-in for the box on a Mac, where the real program does not build. It serves the page and
 // speaks enough of host/src/server.rs to show a rig, take changes and draw a moving picture. It
-// plays nothing. Muting it makes it vanish for 20 seconds, as if someone pulled the plug.
+// plays nothing. Muting it the first time makes it vanish for 20 seconds, as if someone pulled the plug.
 //
 //     node ios/test/box.js [port]        (default 8080)
 'use strict';
@@ -16,7 +16,7 @@ let rig = { name: 'Plugged in', amp: 'a2', cab: null, light: false, scene: 0, sc
   { id: 0, kind: 'input', on: true, p: [0] }, { id: 10, kind: 'gate', on: true, p: [-58, 120] },
   { id: 2, kind: 'amp', on: true, p: [0, 0, 0, 0, 0] }, { id: 3, kind: 'cab', on: true, p: [5200, 80] },
   { id: 11, kind: 'room', on: true, p: [20, 5] }, { id: 1, kind: 'output', on: true, p: [-6] }] };
-let away = false;
+let away = false, goneBefore = false;
 const log = (...what) => console.log(new Date().toISOString().slice(11, 19), ...what);
 const phones = new Set();
 
@@ -63,7 +63,8 @@ function obey(socket, { seq, ask }) {
   if (ask.set) { const [id, n, value] = ask.set; rig.stages.find(s => s.id === id).p[n] = value; }
   if (ask.rig) rig = ask.rig;
   if (seq) send(socket, 1, JSON.stringify({ ack: seq }));
-  if (ask.mute) {
+  if (ask.mute && !goneBefore) { // once, because a phone that comes back asks to stay muted
+    goneBefore = true;
     away = true;
     log('Gone');
     for (const phone of phones) phone.destroy();
