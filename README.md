@@ -27,6 +27,8 @@ output is a 32-bit float WAV. Captures to try are at [TONE3000](https://www.tone
 - `reference/`: scripts that build and run the C++
   [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), and the
   [comparison results](reference/README.md).
+- `docs/`: [noise and EMI design rules](docs/noise-and-emi.md) for the audio board.
+- `hardware/simulation/`: the simulations behind those rules.
 
 ## Test
 
