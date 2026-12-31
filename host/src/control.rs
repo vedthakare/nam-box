@@ -166,6 +166,28 @@ impl State {
         Some(from.phone)
     }
 
+    /// Move one control to what `change` makes of its value now, and tell all phones but one.
+    fn set(&mut self, except: Option<u64>, id: u32, param: usize, change: impl Fn(f32) -> f32) {
+        let Some(stage) = self.kept.rig.stage(id) else {
+            return;
+        };
+        let Some(range) = Kind::from_key(&stage.kind).and_then(|k| k.params().get(param)) else {
+            return;
+        };
+        let value = change(stage.p[param]);
+        if !value.is_finite() {
+            return;
+        }
+        let value = value.clamp(range.min, range.max);
+        if stage.p[param] == value {
+            return;
+        }
+        stage.p[param] = value;
+        self.send(Command::Set(id, param, value));
+        self.tell(&json!({ "set": [id, param, value] }), except);
+        self.touch();
+    }
+
     fn mute(&mut self) {
         let on = self.phones.iter().any(|p| p.muted);
         self.send(Command::Mute(on));
@@ -363,23 +385,7 @@ impl Control {
     pub fn set(&self, from: Option<Sender>, id: u32, param: usize, value: f32) {
         let mut state = held(&self.state);
         let phone = state.acknowledge(from);
-        let Some(stage) = state.kept.rig.stage(id) else {
-            return;
-        };
-        let Some(range) = Kind::from_key(&stage.kind).and_then(|k| k.params().get(param)) else {
-            return;
-        };
-        if !value.is_finite() {
-            return;
-        }
-        let value = value.clamp(range.min, range.max);
-        if stage.p[param] == value {
-            return;
-        }
-        stage.p[param] = value;
-        state.send(Command::Set(id, param, value));
-        state.tell(&json!({ "set": [id, param, value] }), phone);
-        state.touch();
+        state.set(phone, id, param, |_| value);
     }
 
     /// Replace the whole rig.
@@ -424,20 +430,23 @@ impl Control {
         }
     }
 
+    fn turn(&self, knob: Knob, change: impl Fn(f32) -> f32) {
+        let mut state = held(&self.state);
+        let place = match knob {
+            Knob::Volume => Some((OUTPUT, 0)),
+            Knob::Amp(param) => state.kept.rig.find(Kind::Amp).map(|id| (id, param)),
+        };
+        if let Some((id, param)) = place {
+            state.set(None, id, param, change);
+        }
+    }
+
     /// Something was turned or stepped on.
     pub fn midi(&self, event: Event) {
         match event {
-            Event::Knob(knob, turn) => {
-                let place = match knob {
-                    Knob::Volume => Some((OUTPUT, 0)),
-                    Knob::Amp(param) => {
-                        let amp = held(&self.state).kept.rig.find(Kind::Amp);
-                        amp.map(|id| (id, param))
-                    }
-                };
-                if let Some((id, param)) = place {
-                    self.set(None, id, param, knob.value(turn));
-                }
+            Event::Knob(knob, turn) => self.turn(knob, |_| knob.value(turn)),
+            Event::Turn(knob, clicks) => {
+                self.turn(knob, |now| now + knob.click() * f32::from(clicks));
             }
             Event::Scene(scene) => {
                 let mut rig = held(&self.state).kept.rig.clone();

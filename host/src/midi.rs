@@ -15,6 +15,15 @@ const KNOBS: [(u8, Knob); 5] = [
     (7, Knob::Volume),
 ];
 
+/// The same knobs as endless encoders, which send how far they turned instead of where they are.
+const ENCODERS: [(u8, Knob); 5] = [
+    (102, Knob::Amp(0)),
+    (103, Knob::Amp(1)),
+    (104, Knob::Amp(2)),
+    (105, Knob::Amp(3)),
+    (106, Knob::Volume),
+];
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Knob {
     /// A control of the amp stage, by number.
@@ -26,6 +35,8 @@ pub enum Knob {
 pub enum Event {
     /// A knob is now at this point of its travel, 0.0 to 1.0.
     Knob(Knob, f32),
+    /// An encoder turned this many clicks, clockwise if positive.
+    Turn(Knob, i8),
     /// Switch to a scene, counting from 0.
     Scene(usize),
     /// Switch to a saved rig, counting from 0.
@@ -33,6 +44,14 @@ pub enum Event {
 }
 
 impl Knob {
+    /// How many dB one click of an encoder is worth.
+    pub fn click(self) -> f32 {
+        match self {
+            Knob::Amp(_) => 0.5,
+            Knob::Volume => 1.0,
+        }
+    }
+
     /// The value to set for a point of the knob's travel.
     pub fn value(self, turn: f32) -> f32 {
         let param = match self {
@@ -66,8 +85,16 @@ impl Reader {
                 },
                 (0xb0, Some(controller)) => {
                     self.first = None;
-                    let (_, knob) = KNOBS.iter().find(|(number, _)| *number == controller)?;
-                    Some(Event::Knob(*knob, f32::from(byte) / 127.0))
+                    let find = |list: &[(u8, Knob)]| {
+                        let found = list.iter().find(|(number, _)| *number == controller);
+                        found.map(|(_, knob)| *knob)
+                    };
+                    if let Some(knob) = find(&ENCODERS) {
+                        // Seven-bit two's complement: 1 is one click up and 127 one down.
+                        let clicks = ((byte << 1) as i8) >> 1;
+                        return (clicks != 0).then_some(Event::Turn(knob, clicks));
+                    }
+                    Some(Event::Knob(find(&KNOBS)?, f32::from(byte) / 127.0))
                 }
                 (0xb0, None) => {
                     self.first = Some(byte);
@@ -153,7 +180,7 @@ mod tests {
             0xc0, 13, // the fourth saved rig
             1,  // the rhythm scene
             5,  // nothing
-            0xb0, 7, 0,
+            0xb0, 7, 0, 102, 1, 106, 127, 103, 0, 105, 3,
         ];
         let events: Vec<_> = bytes.iter().filter_map(|&b| reader.read(b)).collect();
         assert_eq!(
@@ -164,6 +191,9 @@ mod tests {
                 Event::Rig(3),
                 Event::Scene(1),
                 Event::Knob(Knob::Volume, 0.0),
+                Event::Turn(Knob::Amp(0), 1),
+                Event::Turn(Knob::Volume, -1),
+                Event::Turn(Knob::Amp(3), 3),
             ]
         );
         assert_eq!(Knob::Amp(0).value(1.0), 24.0);

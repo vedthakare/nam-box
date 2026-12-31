@@ -149,6 +149,15 @@ fn knobs_move_the_amp_and_the_volume() {
     let amp = rig.find(Kind::Amp).unwrap();
     assert_eq!(rig.stage(amp).unwrap().p[3], -12.0);
     assert_eq!(*rig.volume(), -48.0);
+    // An encoder moves on from wherever the app left the control, and stops at the end.
+    control.set(None, amp, 0, 5.0);
+    control.midi(Event::Turn(Knob::Amp(0), -3));
+    control.midi(Event::Turn(Knob::Volume, 2));
+    control.midi(Event::Turn(Knob::Amp(3), -1));
+    rig = now(&control);
+    let p = &rig.stage(amp).unwrap().p;
+    assert_eq!((p[0], p[3]), (3.5, -12.0));
+    assert_eq!(*rig.volume(), -46.0);
     // With no amp in the rig, its knobs do nothing.
     rig.stages.retain(|s| s.id != amp);
     control.use_rig(None, rig.clone());

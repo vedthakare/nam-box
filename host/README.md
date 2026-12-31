@@ -42,16 +42,23 @@ HDMI sockets are not offered.
 
 ## Knobs and footswitches
 
-Any MIDI controller works, on any channel. The audio board should send these:
+Any MIDI controller works, on any channel:
 
 | Message | Does |
 |---|---|
-| Controller 20, 21, 22, 23 | Amp gain, bass, middle, treble |
-| Controller 7 | Main volume |
+| Controller 102, 103, 104, 105 | Endless encoders: amp gain, bass, middle, treble, 0.5 dB a click |
+| Controller 106 | Endless encoder: main volume, 1 dB a click |
+| Controller 20, 21, 22, 23 | Ordinary knobs: amp gain, bass, middle, treble |
+| Controller 7 | Ordinary knob: main volume |
 | Program 0, 1, 2 | Clean, Rhythm, Lead scene |
 | Program 10 and up | Saved rigs, newest first |
 
-Program numbers count from 0. A knob takes over from wherever it is as soon as it moves.
+Program numbers count from 0. An ordinary knob takes over from
+wherever it is as soon as it moves.
+
+The audio board has endless encoders. For each it sends the clicks turned since its last
+message: 1 to 63 clockwise, or 127 down to 65 for 1 to 63 the other way. It never needs to know
+the value. To make fast turns go further, the board can send more clicks than were turned.
 
 ## How it works
 
