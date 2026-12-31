@@ -42,6 +42,10 @@ output is a 32-bit float WAV. Captures to try are at [TONE3000](https://www.tone
 
 `--size` applies to A2 files that hold several sizes: 0.0 is fastest, 1.0 is best.
 
+## Capture your own amp
+
+See [capture/README.md](capture/README.md). Read its safety rules first.
+
 ## Layout
 
 - `engine/`: the `AmpEngine` trait, its [`nam-rs`](https://github.com/OpenSauce/nam-rs)
@@ -52,6 +56,8 @@ output is a 32-bit float WAV. Captures to try are at [TONE3000](https://www.tone
 - `host/`: the program for the Raspberry Pi: live sound, phone control, Bluetooth and MIDI.
 - `ui/`: the touchscreen page (`ui/web/`), the chain compiled for the browser (`ui/wasm/`),
   and the program that builds and serves them.
+- `capture/`: plays NAM's test signal through a real amp, records and checks it, and trains a
+  `.nam` file with NAM's own trainer.
 - `reference/`: scripts that build and run the C++
   [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), and the
   [comparison results](reference/README.md).
