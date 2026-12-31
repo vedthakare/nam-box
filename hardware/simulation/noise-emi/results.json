@@ -1,0 +1,328 @@
+{
+  "status": "simulated or estimated, not measured",
+  "input_noise_uV_A": {
+    "shorted/0": {
+      "guitar_and_buffer": 0.95,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 2.77
+    },
+    "shorted/1000": {
+      "guitar_and_buffer": 1.05,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 2.8
+    },
+    "shorted/2200": {
+      "guitar_and_buffer": 1.16,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 2.85
+    },
+    "shorted/10000": {
+      "guitar_and_buffer": 1.71,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.11
+    },
+    "shorted/47000": {
+      "guitar_and_buffer": 3.12,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 4.06
+    },
+    "shorted/2200/single_ended": {
+      "guitar_and_buffer": 1.16,
+      "driver": 0.0,
+      "adc": 3.16,
+      "total": 3.37
+    },
+    "guitar/0": {
+      "guitar_and_buffer": 2.6,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.67
+    },
+    "guitar/1000": {
+      "guitar_and_buffer": 2.63,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.69
+    },
+    "guitar/2200": {
+      "guitar_and_buffer": 2.66,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.72
+    },
+    "guitar/10000": {
+      "guitar_and_buffer": 2.88,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.88
+    },
+    "guitar/47000": {
+      "guitar_and_buffer": 3.68,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 4.51
+    },
+    "guitar/2200/single_ended": {
+      "guitar_and_buffer": 2.66,
+      "driver": 0.0,
+      "adc": 3.16,
+      "total": 4.13
+    },
+    "guitar_half_volume/0": {
+      "guitar_and_buffer": 2.57,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.65
+    },
+    "guitar_half_volume/1000": {
+      "guitar_and_buffer": 2.6,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.67
+    },
+    "guitar_half_volume/2200": {
+      "guitar_and_buffer": 2.63,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.7
+    },
+    "guitar_half_volume/10000": {
+      "guitar_and_buffer": 2.85,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.86
+    },
+    "guitar_half_volume/47000": {
+      "guitar_and_buffer": 3.63,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 4.47
+    },
+    "guitar_half_volume/2200/single_ended": {
+      "guitar_and_buffer": 2.63,
+      "driver": 0.0,
+      "adc": 3.16,
+      "total": 4.11
+    },
+    "humbucker/0": {
+      "guitar_and_buffer": 2.84,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.85
+    },
+    "humbucker/1000": {
+      "guitar_and_buffer": 2.87,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.87
+    },
+    "humbucker/2200": {
+      "guitar_and_buffer": 2.9,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 3.89
+    },
+    "humbucker/10000": {
+      "guitar_and_buffer": 3.08,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 4.03
+    },
+    "humbucker/47000": {
+      "guitar_and_buffer": 3.78,
+      "driver": 1.88,
+      "adc": 1.8,
+      "total": 4.58
+    },
+    "humbucker/2200/single_ended": {
+      "guitar_and_buffer": 2.9,
+      "driver": 0.0,
+      "adc": 3.16,
+      "total": 4.29
+    }
+  },
+  "treble_change_5kHz_dB": {
+    "2200ohm_47pF": -0.64,
+    "2200ohm_100pF": -1.37,
+    "2200ohm_470pF": -5.94,
+    "2200ohm_1000pF": -10.38
+  },
+  "max_input": {
+    "single_ended_ADC_unity": {
+      "Vrms": 1.0,
+      "dBu": 2.2
+    },
+    "5V_rail_OPA320": {
+      "Vrms": 1.73,
+      "dBu": 7.0
+    },
+    "4.2V_rail_OPA320": {
+      "Vrms": 1.45,
+      "dBu": 5.4
+    },
+    "3.3V_rail_OPA320": {
+      "Vrms": 1.13,
+      "dBu": 3.3
+    },
+    "ADC_full_scale_diff": {
+      "Vrms": 1.6,
+      "dBu": 6.3
+    }
+  },
+  "rf_at_opamp_dB": {
+    "No filter": {
+      "1MHz": -0.0,
+      "100MHz": -2.7,
+      "2.4GHz": -27.4,
+      "worst_600-1000MHz": -15.4
+    },
+    "2.2 kΩ + 100 pF at the jack": {
+      "1MHz": -5.6,
+      "100MHz": -44.5,
+      "2.4GHz": -55.4,
+      "worst_600-1000MHz": -12.7
+    },
+    "Same, plus 100 Ω at the chip pin": {
+      "1MHz": -5.6,
+      "100MHz": -45.7,
+      "2.4GHz": -61.6,
+      "worst_600-1000MHz": -66.4
+    },
+    "RC plus ferrite bead, no pin resistor": {
+      "1MHz": -5.6,
+      "100MHz": -46.6,
+      "2.4GHz": -56.2,
+      "worst_600-1000MHz": -13.9
+    },
+    "RC with a long 10 nH ground path": {
+      "1MHz": -5.6,
+      "100MHz": -48.5,
+      "2.4GHz": -47.0,
+      "worst_600-1000MHz": -34.7
+    }
+  },
+  "rf_demod_uV_from_100mV_cellular_worst": {
+    "No filter": 23.0,
+    "2.2 kΩ + 100 pF at the jack": 43.0,
+    "Same, plus 100 Ω at the chip pin": 0.00018,
+    "RC plus ferrite bead, no pin resistor": 32.0,
+    "RC with a long 10 nH ground path": 0.27
+  },
+  "supply_filter_peak_dB": {
+    "none": {
+      "gain": 13.1,
+      "at_kHz": 223.9
+    },
+    "undamped": {
+      "gain": 14.1,
+      "at_kHz": 64.6
+    },
+    "damped": {
+      "gain": 2.7,
+      "at_kHz": 36.3
+    }
+  },
+  "usb_ripple_at_input_uV_A": {
+    "raw_5V_vmid_100nF": 1303.14,
+    "raw_5V_vmid_47uF": 6.541,
+    "filter_LDO_vmid_47uF": 0.00703
+  },
+  "shared_ground_uV_A": {
+    "30mm_x_1mm_trace_15mohm": 138.97,
+    "solid_plane_0.5mohm": 4.63,
+    "connector_pin_20mohm": 185.29
+  },
+  "input_node_impedance_kohm": {
+    "guitar": {
+      "60": 26.7,
+      "1000": 16.8,
+      "4000": 94.2
+    },
+    "guitar_half_volume": {
+      "60": 67.1,
+      "1000": 61.9,
+      "4000": 53.4
+    },
+    "unplugged": {
+      "60": 998.2,
+      "1000": 836.8,
+      "4000": 357.7
+    }
+  },
+  "mains_hum_uV_via_0.1pF": {
+    "guitar": 120.9,
+    "guitar_half_volume": 303.4,
+    "unplugged": 4515.8
+  },
+  "1kHz_3.3V_trace_uV": {
+    "guitar": {
+      "0.001pF": 0.16,
+      "0.01pF": 1.57,
+      "0.1pF": 15.68
+    },
+    "guitar_half_volume": {
+      "0.001pF": 0.58,
+      "0.01pF": 5.78,
+      "0.1pF": 57.8
+    }
+  },
+  "pi_loop_pickup_uV": {
+    "25mm": {
+      "untwisted_3cm2": 12.06,
+      "tight_0.1cm2": 0.402
+    },
+    "50mm": {
+      "untwisted_3cm2": 1.51,
+      "tight_0.1cm2": 0.05
+    },
+    "80mm": {
+      "untwisted_3cm2": 0.37,
+      "tight_0.1cm2": 0.012
+    },
+    "100mm": {
+      "untwisted_3cm2": 0.19,
+      "tight_0.1cm2": 0.006
+    },
+    "150mm": {
+      "untwisted_3cm2": 0.06,
+      "tight_0.1cm2": 0.002
+    }
+  },
+  "sheet_shielding_dB": {
+    "nickel_paint_0.7ohm_sq": 49.0,
+    "silver_copper_paint_0.11ohm_sq": 65.0,
+    "graphite_paint_100ohm_sq": 9.0
+  },
+  "opening_shielding_dB": {
+    "10mm": {
+      "100MHz": 44.0,
+      "900MHz": 24.0,
+      "2.4GHz": 16.0
+    },
+    "20mm": {
+      "100MHz": 38.0,
+      "900MHz": 18.0,
+      "2.4GHz": 10.0
+    },
+    "60mm": {
+      "100MHz": 28.0,
+      "900MHz": 9.0,
+      "2.4GHz": 0.0
+    },
+    "120mm": {
+      "100MHz": 22.0,
+      "900MHz": 3.0,
+      "2.4GHz": 0.0
+    }
+  },
+  "ground_loop_50mV_hum_at_output_uV": {
+    "unbalanced": 7143,
+    "10ohm_lift": 242,
+    "balanced_50dB_CMRR": 158
+  }
+}
