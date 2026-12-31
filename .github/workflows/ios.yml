@@ -31,6 +31,12 @@ jobs:
           set -o pipefail
           xcodebuild build -quiet -project ios/NamBox.xcodeproj -scheme NamBox -configuration Release \
             -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO 2>&1 | tail -60
+      # The first launch on a phone that has just started can outlast the test runner's patience.
+      - name: Start the simulated iPhone and warm it up
+        run: |
+          xcrun simctl bootstatus '${{ matrix.phone }}' -b
+          xcrun simctl launch '${{ matrix.phone }}' com.apple.mobilesafari
+          sleep 30
       - name: Drive the app
         run: |
           set -o pipefail
