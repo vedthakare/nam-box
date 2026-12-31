@@ -257,6 +257,28 @@ impl Effect for Clipper {
 /// Test levels for measuring a capture, in dB below full scale.
 const PROBE: [f32; 8] = [-54.0, -44.0, -34.0, -26.0, -18.0, -10.0, -2.0, 8.0];
 
+/// Loudness in dB for files that do not state it: how loudly five octaves of A, played
+/// together at about the level of a guitar, come out.
+fn measure_loudness(engine: &mut dyn AmpEngine, rate: f32) -> f32 {
+    engine.reset();
+    let mut chord: Vec<f32> = (0..6144)
+        .map(|i| {
+            let turn = std::f32::consts::TAU * i as f32 / rate;
+            [110.0, 220.0, 440.0, 880.0, 1760.0]
+                .map(|hz| (turn * hz).sin())
+                .iter()
+                .sum::<f32>()
+                * from_db(-31.0)
+        })
+        .collect();
+    engine.process(&mut chord);
+    engine.reset();
+    let tail = &chord[2048..];
+    let mean = tail.iter().sum::<f32>() / tail.len() as f32;
+    let power = tail.iter().map(|s| (s - mean).powi(2)).sum::<f32>() / tail.len() as f32;
+    10.0 * power.max(1e-12).log10()
+}
+
 /// A capture made ready to play: levelled, and measured for how it squashes.
 pub struct AmpUnit {
     engine: Box<dyn AmpEngine>,
@@ -280,10 +302,13 @@ impl AmpUnit {
             10.0 * power.max(1e-12).log10() - db
         });
         engine.reset();
+        let loudness = engine
+            .loudness()
+            .unwrap_or_else(|| measure_loudness(engine.as_mut(), rate));
         let clean = gains[..4].iter().copied().fold(f32::MIN, f32::max);
         Self {
-            // Aim every capture at the same loudness. Some files do not say theirs.
-            makeup_db: (-18.0 - engine.loudness().unwrap_or(-18.0)).clamp(-24.0, 24.0),
+            // Aim every capture at the same loudness.
+            makeup_db: (-18.0 - loudness).clamp(-24.0, 24.0),
             squash: gains.map(|g| (clean - g).max(0.0)),
             engine,
         }

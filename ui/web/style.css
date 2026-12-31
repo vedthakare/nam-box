@@ -19,6 +19,7 @@ header,footer{display:flex;align-items:center;gap:.4rem;padding:.4rem .6rem;flex
 .rig span{display:block;overflow:hidden;text-overflow:ellipsis}
 .rig::after{content:"";flex:none;width:.5rem;height:.5rem;margin:-.2rem .3rem 0 .6rem;border:solid;border-width:0 3px 3px 0;transform:rotate(45deg)}
 .rig{display:flex;align-items:center}
+.menu{display:flex;gap:.4rem;order:-1}.rig{order:-2}
 .source{display:flex;gap:2px}
 .source button:first-child{border-radius:6px 0 0 6px}.source button:last-child{border-radius:0 6px 6px 0}
 .source button::before{content:"";display:inline-block;width:0;height:0;margin-right:.45rem;border:solid transparent;border-width:.36em 0 .36em .6em;border-left-color:currentColor}
@@ -33,7 +34,7 @@ main{position:relative;flex:1;min-height:0}
   display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding:0 .15rem .5rem;line-height:1.15}
 .stage:not(.open) .col+.col{flex-grow:0;padding:0;visibility:hidden}
 .col{transition:flex-grow .32s cubic-bezier(.3,.9,.3,1)}
-.col b{font-weight:800;font-size:1.06rem;white-space:nowrap}
+.col b{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:800;font-size:1.06rem;white-space:nowrap}
 .col span{font-size:.95rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--paper)}
 .col:focus-visible{outline-offset:-4px;border-radius:8px}
 .stage.off .col b{text-decoration:line-through;text-decoration-thickness:2px}
@@ -50,7 +51,9 @@ footer{min-height:3.6rem;overflow:hidden}
 #hint{flex:1 1 11rem;font-size:.98rem;line-height:1.25;color:var(--soft)}
 #hint.bad{color:#ffb08a}
 #tools{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none}
-#tools:empty{display:none}
+#tools:empty,#tools:not(:empty)+#scenes{display:none}
+#scenes{display:flex;gap:2px;flex:0 1 26rem}#scenes button{flex:1;font-weight:700}
+#scenes button:first-child{border-radius:6px 0 0 6px}#scenes button:nth-child(2){border-radius:0}#scenes button:last-child{border-radius:0 6px 6px 0}
 #tools button{flex:none}
 #tools .done{position:sticky;right:0;background:var(--paper);color:var(--deep);font-weight:700;box-shadow:-10px 0 10px var(--deep)}
 
@@ -72,7 +75,12 @@ input,select{flex:1;width:100%;min-height:44px;padding:0 .7rem;border:1px solid 
 .list button.gone{flex:none;padding:0 .8rem;color:var(--soft)}
 .list b{display:block;font-size:1.2rem;font-weight:800;font-stretch:var(--w,100%)}
 .list small{font-size:.95rem;color:var(--soft)}
-.list [aria-current=true] b::after{content:" (playing)";font-weight:500;font-size:.95rem;font-stretch:85%;color:var(--hot)}
+.list [aria-current=true] b::after{content:" (in use)";font-weight:500;font-size:.95rem;font-stretch:85%;color:var(--hot)}
+dialog h3{margin:1.1rem 0 .2rem;font-size:1.05rem;font-weight:700;color:var(--soft)}
+dialog p{margin-top:.6rem}dialog p:empty{display:none}
+#ampsheet{padding-bottom:0}#ampsheet form{position:sticky;bottom:0;margin:.4rem -1.1rem 0;padding:.6rem 1.1rem;background:var(--slab)}
+.fine{font-size:.95rem;color:var(--soft)}
+#ampsay,#outsay{color:#ffb08a}
 #tuner{text-align:center}
 #note{font-size:min(9rem,30dvh);line-height:1;font-weight:900;margin:0}
 #tuner.good #note{color:var(--hot)}
@@ -90,9 +98,9 @@ input,select{flex:1;width:100%;min-height:44px;padding:0 .7rem;border:1px solid 
   .stage.open .name{display:none}
   .plus{top:-22px;left:auto;right:.2rem}
   /* The box's dock hides the last 10 to 15 mm of an upright phone, so only the hint sits there. */
-  footer{flex-wrap:wrap;align-content:flex-start;min-height:5rem}#hint{flex-basis:100%;order:1}
-  header{flex-wrap:wrap}.rig{flex:1 1 100%}
-  header>button:not(.rig){flex:1}.source{flex:2.4}.source button{flex:1;padding:0 .4rem}
+  footer{flex-wrap:wrap;align-content:flex-start;min-height:5rem}#hint{flex-basis:100%;order:1}#scenes{flex:1}
+  header{flex-wrap:wrap}.rig{flex:1 1 30%;font-size:1.2rem;font-stretch:75%}
+  .menu{order:1;flex:1 1 100%}.menu button{flex:1;padding:0 .4rem}
 }
 @media (orientation:landscape) and (max-height:430px){header,footer{padding-block:.15rem}footer{min-height:3rem}dialog{width:min(100% - 1.2rem,44rem)}#kinds{display:grid;grid-template-columns:1fr 1fr;column-gap:1.2rem}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

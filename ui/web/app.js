@@ -21,9 +21,14 @@ const encode = id => new TextEncoder().encode($(id).textContent).buffer;
 
 // Captures and cabinet recordings by key. Ones you load are kept on this device.
 const captures = {
-  a2: { name: 'Crunch', about: 'A2 capture from the NAM test files, amp unknown', data: encode('cap-a2') },
-  a1: { name: 'High gain', about: 'A1 capture from the NAM test files, amp unknown', data: encode('cap-a1') },
+  a2: { name: 'Crunch', about: 'Built in. From the NAM test files, amp unknown', data: encode('cap-a2') },
+  a1: { name: 'High gain', about: 'Built in. From the NAM test files, amp unknown', data: encode('cap-a1') },
 };
+const catalog = JSON.parse($('catalog').textContent); // ready-made amps, fetched when picked
+const fromCatalog = key => catalog.amps.find(a => `amp:${a.key}` === key);
+const shortName = key => fromCatalog(key)?.short ?? captures[key].name;
+/** Whether a capture holds more than one size, so that a lighter one can be picked. */
+const hasSizes = key => new TextDecoder().decode(new Uint8Array(captures[key].data, 0, Math.min(400, captures[key].data.byteLength))).includes('SlimmableContainer');
 const cabs = {};
 const store = {
   open: () => new Promise((yes, no) => {
@@ -52,8 +57,9 @@ const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(va
 
 /* ---- Rigs ---- */
 
-// A rig is { name, amp, light, cab, stages: [{ id, kind, on, p }] }. Everything the screen
-// shows and everything the engine hears follows from it.
+// A rig is { name, amp, light, cab, stages: [{ id, kind, on, p }], scene, scenes }. Everything
+// the screen shows and everything the engine hears follows from it. A scene is another set of
+// switches and settings for the same stages, so changing scene never interrupts the sound.
 let nextId = 10;
 const stage = (kind, p = {}) => {
   const spec = kindOf(kind);
@@ -62,28 +68,55 @@ const stage = (kind, p = {}) => {
     p: spec.params.map(q => p[q.name] ?? q.def),
   };
 };
+const SCENES = ['Clean', 'Rhythm', 'Lead'];
+// Your volume and input trim belong to the room and the guitar, not to a scene or a rig.
+const ENDS = s => kindOf(s.kind).end;
+const settings = stages => Object.fromEntries(stages.filter(s => !ENDS(s)).map(s => [s.id, { on: s.on, p: [...s.p] }]));
+/** Starting points for the three scenes, made from one sound. */
+function makeScenes(stages) {
+  const alter = change => settings(stages.map(s => { const t = { ...s, p: [...s.p] }; change(t); return t; }));
+  const nudge = (s, name, by) => {
+    const n = kindOf(s.kind).params.findIndex(q => q.name === name), q = kindOf(s.kind).params[n];
+    s.p[n] = clamp(s.p[n] + by, q.min, q.max);
+  };
+  return [
+    alter(s => { if (['boost', 'drive', 'fuzz'].includes(s.kind)) s.on = false; if (s.kind === 'amp') { nudge(s, 'Gain', -14); nudge(s, 'Level', 2); } }),
+    settings(stages),
+    alter(s => { if (s.kind === 'boost') nudge(s, 'Gain', 6); if (s.kind === 'amp') { nudge(s, 'Middle', 3); nudge(s, 'Level', 2); } if (s.kind === 'room' || s.kind === 'echo') nudge(s, 'Mix', 10); }),
+  ];
+}
 const starters = [
   { name: 'Stacked gain', about: 'Boost into drive into amp', amp: 'a2', make: () => [stage('gate'), stage('boost', { Gain: 6 }), stage('drive', { Gain: 20 }), stage('amp', { Gain: 2, Bass: 2 }), stage('cab'), stage('room', { Mix: 16 })] },
   { name: 'Edge of breakup', about: 'Clean until you dig in', amp: 'a2', make: () => [stage('boost', { Gain: 4 }), stage('amp', { Gain: -18, Treble: 2 }), stage('cab', { 'High cut': 6500 }), stage('echo', { Mix: 18 }), stage('room', { Mix: 28 })] },
   { name: 'Wall of fuzz', about: 'Slow, huge and flat', amp: 'a2', make: () => [stage('gate', { Threshold: -50 }), stage('fuzz'), stage('tone', { Mid: -5, Low: 5 }), stage('amp', { Gain: -8 }), stage('cab', { 'High cut': 4200 }), stage('room', { Mix: 34, Size: 8 })] },
   { name: 'Tight metal', about: 'High gain amp with the lows trimmed first', amp: 'a1', make: () => [stage('gate', { Threshold: -46, Release: 60 }), stage('drive', { Gain: 6, Tone: 7, Level: 6 }), stage('amp', { Gain: -6, Middle: -3, Bass: 2 }), stage('cab'), stage('room', { Mix: 8 })] },
 ];
-const fromStarter = s => ({ name: s.name, amp: s.amp, light: false, cab: null, stages: [stage('input'), ...s.make(), stage('output')] });
+function fromStarter(s) {
+  const stages = [stage('input'), ...s.make(), stage('output')];
+  return { name: s.name, amp: s.amp, light: false, cab: null, stages, scene: 1, scenes: makeScenes(stages) };
+}
 
 /** Accept only a rig this version understands, so old or damaged saves cannot break it. */
 function checked(rig) {
   if (!rig || !Array.isArray(rig.stages)) return null;
-  const stages = rig.stages.filter(s => kindOf(s?.kind) && Array.isArray(s.p)).map(s => {
-    const spec = kindOf(s.kind);
-    return { ...stage(s.kind), on: s.on !== false, p: spec.params.map((q, i) => Number.isFinite(s.p[i]) ? clamp(s.p[i], q.min, q.max) : q.def) };
+  const values = (kind, p) => kindOf(kind).params.map((q, i) => Number.isFinite(p?.[i]) ? clamp(p[i], q.min, q.max) : q.def);
+  const was = new Map(); // saved ids, by the ids these stages get now
+  const stages = rig.stages.filter(s => kindOf(s?.kind)).map(s => {
+    const now = { ...stage(s.kind), on: s.on !== false, p: values(s.kind, s.p) };
+    was.set(now.id, s.id);
+    return now;
   });
-  const inner = stages.filter(s => !kindOf(s.kind).end).slice(0, FULL - 2);
+  const inner = stages.filter(s => !ENDS(s)).slice(0, FULL - 2);
+  if (new Set(inner.map(s => s.id)).size !== inner.length) return null;
   const end = kind => stages.find(s => s.kind === kind) ?? stage(kind);
-  const ids = new Set(inner.map(s => s.id));
-  if (ids.size !== inner.length) return null;
+  const all = [end('input'), ...inner, end('output')], fresh = makeScenes(all);
+  const scenes = fresh.map((made, k) => Object.fromEntries(inner.map(s => {
+    const old = rig.scenes?.[k]?.[was.get(s.id)];
+    return [s.id, old ? { on: old.on !== false, p: values(s.kind, old.p) } : made[s.id]];
+  })));
   return {
     name: String(rig.name ?? 'My rig').slice(0, 28), amp: captures[rig.amp] ? rig.amp : 'a2', light: !!rig.light,
-    cab: cabs[rig.cab] ? rig.cab : null, stages: [end('input'), ...inner, end('output')],
+    cab: cabs[rig.cab] ? rig.cab : null, stages: all, scene: SCENES[rig.scene] ? rig.scene : 1, scenes,
   };
 }
 
@@ -146,7 +179,28 @@ function remember(before = snapshot()) {
   $('undo').disabled = false;
 }
 function edit(change) { remember(); change(); draw(); commit(); }
-function useRig(next) { remember(); rig = next; open = null; draw(); commit(); say(''); }
+function useRig(next) {
+  remember();
+  // Keep your own volume and trim, so a new rig never jumps out at you.
+  for (const s of next.stages) if (ENDS(s)) s.p = [...find(s.id).p];
+  rig = next; open = null; draw(); commit(); say(''); }
+
+/** Settings you change stay with the scene you are in. Stages and the amp are shared by all. */
+function useScene(k) {
+  if (k === rig.scene) return;
+  rig.scenes[rig.scene] = settings(rig.stages);
+  rig.scene = k;
+  for (const s of rig.stages) {
+    const to = rig.scenes[k][s.id];
+    if (to) Object.assign(s, { on: to.on, p: [...to.p] });
+  }
+  draw(); commit();
+}
+$('scenes').append(...SCENES.map((name, k) => make('button', { textContent: name, onclick: () => useScene(k) })));
+addEventListener('keydown', e => {
+  const k = ['1', '2', '3'].indexOf(e.key);
+  if (k >= 0 && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) useScene(k);
+});
 
 $('undo').onclick = () => {
   if (!history.length) return;
@@ -174,12 +228,13 @@ function show(q, v) {
 /* ---- Drawing the controls ---- */
 
 let columns = []; // every control on screen: { node, stage, q, n, index }
-const HINT = () => upright.matches ? 'Pull a stage to the right for more. Tap it to see everything it does.' : 'Pull a stage up for more. Tap it to see everything it does.';
+const HINT = () => upright.matches ? 'Pull a stage right for more, or tap it to see everything.' : 'Pull a stage up for more, or tap it to see everything.';
 function say(text, bad = false) { $('hint').textContent = text || resting(); $('hint').classList.toggle('bad', bad); }
 const resting = () => open === null ? HINT() : `${kindOf(find(open).kind).name}. ${kindOf(find(open).kind).about}.`;
 
 function draw() {
   $('rigname').textContent = rig.name;
+  [...$('scenes').children].forEach((b, k) => b.setAttribute('aria-pressed', k === rig.scene));
   const chain = $('chain'), old = new Map([...chain.children].map(n => [+n.dataset.id, n]));
   columns = [];
   rig.stages.forEach((s, index) => {
@@ -199,7 +254,7 @@ function draw() {
 }
 function label({ node, stage: s, q, n }) {
   const [name, value] = node.children, spec = kindOf(s.kind), folded = open !== s.id || spec.params.length === 1;
-  const title = folded ? (s.kind === 'amp' ? captures[rig.amp].name : spec.name) : q.name;
+  const title = folded ? (s.kind === 'amp' ? shortName(rig.amp) : spec.name) : q.name;
   if (name.textContent !== title) name.textContent = title;
   value.textContent = s.on ? show(q, s.p[n]) : 'Off';
   // The name swells with the sound.
@@ -291,15 +346,16 @@ function drawTools() {
   const at = rig.stages.indexOf(s), spec = kindOf(s.kind);
   if (s.kind === 'amp') {
     add('Change amp', openAmps);
-    add(rig.light ? 'Use full capture' : 'Use light capture', () => {
+    if (hasSizes(rig.amp)) add(rig.light ? 'Use full capture' : 'Use light capture', () => {
       edit(() => { rig.light = !rig.light; });
-      say(rig.light ? 'Light uses less of the processor. Only captures that hold several sizes change.' : '');
+      say(rig.light ? 'The light capture uses less of the processor.' : '');
     });
   }
   if (s.kind === 'cab') {
     add(rig.cab ? 'Change cab file' : 'Load a cab file', () => $('irfile').click());
     if (rig.cab) add('Use built-in cab', () => edit(() => { rig.cab = null; }));
   }
+  if (s.kind === 'output') add('Change output', openOutputs);
   if (!spec.end) {
     const move = by => () => edit(() => { rig.stages.splice(at, 1); rig.stages.splice(at + by, 0, s); });
     add(s.on ? 'Turn off' : 'Turn on', () => edit(() => { s.on = !s.on; }));
@@ -361,50 +417,210 @@ $('saverig').onsubmit = e => {
   $('rigsheet').close(); draw(); say(`Saved ${name}.`);
 };
 
-function openAmps() {
-  $('amplist').replaceChildren(...Object.entries(captures).map(([key, c]) => choice(c.name, c.about, () => {
-    $('ampsheet').close(); edit(() => { rig.amp = key; });
-  }, { current: key === rig.amp, gone: c.mine && (() => {
+/* ---- Amps ---- */
+
+let wanted = null; // the amp picked last, so that a slow download cannot replace a later pick
+function useAmp(key) {
+  wanted = null;
+  edit(() => {
+    rig.amp = key;
+    if (find(AMP)) return;
+    const cab = rig.stages.findIndex(s => s.kind === 'cab');
+    rig.stages.splice(cab > 0 ? cab : rig.stages.length - 1, 0, stage('amp'));
+  });
+}
+const ampSay = text => { $('ampsay').textContent = text; };
+/** Keep a capture if the engine accepts it. Returns why not, or nothing. */
+function takeAmp(key, capture) {
+  // Try it on the silent engine first, so a bad file never reaches the sound.
+  const failed = still.apply([['load_amp', AMP, capture.data]]);
+  if (failed) return new TextDecoder().decode(failed);
+  captures[key] = { ...capture, mine: true };
+  heard.amp = null;
+  store.run('captures', 'readwrite', t => t.put({ name: capture.name, about: capture.about, data: capture.data }, key))
+    .catch(() => ampSay(`${capture.name} is loaded, but this browser will not keep it for next time.`));
+}
+/** The bytes of any capture, by key: built in, loaded before, or from the collection. */
+async function ampBytes(key) {
+  if (captures[key]) return captures[key].data;
+  const amp = fromCatalog(key);
+  if (!amp) return null;
+  // Straight from the collection, or from a copy kept beside this page.
+  for (const url of [catalog.files + encodeURIComponent(amp.file), `amps/${amp.key}.json`]) {
+    try {
+      const answer = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+      if (answer.ok) return await answer.arrayBuffer();
+    } catch { /* try the next place */ }
+  }
+  return null;
+}
+async function pickCatalog(amp) {
+  const key = `amp:${amp.key}`;
+  if (!captures[key]) {
+    wanted = key;
+    ampSay(`Downloading ${amp.name}\u2026`);
+    const data = await ampBytes(key);
+    const failed = !data ? 'check your internet connection and try again.' : captures[key] ? null : takeAmp(key, { name: amp.name, about: `${amp.about}. Captured by ${amp.by}`, data });
+    if (failed) { if (wanted === key) ampSay(`${amp.name} did not load: ${failed}`); return; }
+    if (wanted !== key) return openAmps(false);
+  }
+  ampSay('');
+  useAmp(key);
+  openAmps(false);
+}
+function openAmps(show = true) {
+  // The list stays open, so you can try amps one after another while the riff plays.
+  const inUse = key => ({ current: key === rig.amp && !!find(AMP) });
+  const group = (title, rows) => rows.length ? [make('h3', { textContent: title }), make('div', { className: 'list' }, ...rows)] : [];
+  const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(); }, { ...inUse(key), gone: c.mine && (() => {
     delete captures[key];
     store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
-    if (rig.amp === key) edit(() => { rig.amp = 'a2'; });
+    if (rig.amp === key) { rig.amp = 'a2'; draw(); commit(); }
     history = history.filter(h => JSON.parse(h).amp !== key);
     $('undo').disabled = !history.length;
     openAmps();
-  }) })));
-  if (!$('ampsheet').open) $('ampsheet').showModal();
+  }) });
+  const others = Object.entries(captures).filter(([key]) => !fromCatalog(key));
+  $('amplist').replaceChildren(
+    ...group('Your files', others.filter(([, c]) => c.mine).map(own)),
+    ...['Clean', 'Crunch', 'High gain'].flatMap(name => group(name, catalog.amps.filter(a => a.group === name)
+      .map(a => choice(a.name, `${a.about}. Captured by ${a.by}`, () => pickCatalog(a), inUse(`amp:${a.key}`))))),
+    ...group('Built in', others.filter(([, c]) => !c.mine).map(own)));
+  if (show && !$('ampsheet').open) { ampSay(''); $('ampsheet').showModal(); }
 }
+$('amps').onclick = () => openAmps();
 $('pickamp').onclick = () => $('ampfile').click();
-$('ampfile').onchange = async () => {
-  const file = $('ampfile').files[0];
+async function addAmpFiles(files) {
+  const bad = [];
+  let last = null;
+  for (const file of files) {
+    const name = file.name.replace(/\.(nam|json)$/i, '').slice(0, 40);
+    const failed = takeAmp(`file:${file.name}`, { name, about: 'Loaded from this device', data: await file.arrayBuffer() });
+    if (failed) bad.push(`${file.name} will not load: ${failed}`); else last = `file:${file.name}`;
+  }
+  if (last) useAmp(last);
+  // Trying files changed the silent engine, so make sure it holds the amp in use.
+  else if (bad.length) { heard.amp = null; commit(); }
+  openAmps(false);
+  ampSay(bad.join(' '));
+  say(bad.join(' ') || `Playing through ${captures[last].name}.`, bad.length > 0);
+}
+$('ampfile').onchange = () => {
+  const files = [...$('ampfile').files];
   $('ampfile').value = '';
-  if (!file) return;
-  const data = await file.arrayBuffer();
-  $('ampsheet').close();
-  // Try it on the silent engine first, so a bad file never reaches the sound.
-  const failed = still.apply([['load_amp', AMP, data]]);
-  if (failed) return say(`${file.name} will not load: ${new TextDecoder().decode(failed)}`, true);
-  const key = `file:${file.name}`, name = file.name.replace(/\.nam$/i, '').slice(0, 40);
-  captures[key] = { name, about: 'Loaded from this device', data, mine: true };
-  heard.amp = null;
-  edit(() => { rig.amp = key; });
-  store.run('captures', 'readwrite', t => t.put({ name, data }, key)).catch(() => say(`${name} is loaded, but this browser will not keep it for next time.`, true));
+  if (files.length) addAmpFiles(files);
 };
-$('irfile').onchange = async () => {
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault();
+  const files = [...e.dataTransfer.files], amps = files.filter(f => /\.(nam|json)$/i.test(f.name)), cab = files.find(f => /\.wav$/i.test(f.name));
+  if (amps.length) addAmpFiles(amps);
+  if (cab) addCabFile(cab);
+  if (files.length && !amps.length && !cab) say('Drop a .nam amp capture or a .wav cab file.', true);
+});
+
+$('irfile').onchange = () => {
   const file = $('irfile').files[0];
   $('irfile').value = '';
-  if (!file) return;
+  if (file) addCabFile(file);
+};
+async function addCabFile(file) {
   try {
     const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await file.arrayBuffer());
     const data = sound.getChannelData(0).slice(0, 2048), key = `file:${file.name}`;
     cabs[key] = { name: file.name, data };
     if (heard.cab === key) heard.cab = null;
-    // The file already has its own rolled-off top, so open the high cut.
-    edit(() => { rig.cab = key; find(CAB).p[0] = 16000; });
+    edit(() => {
+      if (!find(CAB)) rig.stages.splice(find(AMP) ? rig.stages.indexOf(find(AMP)) + 1 : rig.stages.length - 1, 0, stage('cab'));
+      rig.cab = key;
+      find(CAB).p[0] = 16000; // the file already has its own rolled-off top
+    });
     say(`${file.name} is your cab now.`);
     store.run('cabs', 'readwrite', t => t.put({ name: file.name, data }, key)).catch(() => {});
   } catch { say(`${file.name} is not a sound file this browser can read. Use a WAV.`, true); }
+}
+
+/* ---- Where the sound comes out ---- */
+
+// The sheet below only knows this object. A host that plays the sound itself, like the
+// Raspberry Pi, replaces it:
+//   list()      resolves to [{ id, name, kind: 'bluetooth' | 'wired' | 'other', current, state? }]
+//   choose(id)  resolves once sound has moved there, or rejects with a message to show
+//   scan()      optional: looks for Bluetooth speakers and resolves when it stops
+const outputs = {
+  sink: saved('output', ''),
+  able: 'setSinkId' in AudioContext.prototype && !!navigator.mediaDevices?.enumerateDevices,
+  hidden: false, // whether the browser is holding back the names
+  async list() {
+    if (!this.able) return [];
+    const found = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
+    this.hidden = !found.length || found.some(d => !d.label);
+    const named = found.filter(d => d.label && d.deviceId !== 'default' && d.deviceId !== 'communications');
+    if (!named.some(d => d.deviceId === this.sink)) this.sink = '';
+    return [{ id: '', name: 'Same as this device', kind: 'other', current: this.sink === '' },
+      ...named.map(d => ({ id: d.deviceId, name: d.label, kind: /bluetooth|airpods|buds/i.test(d.label) ? 'bluetooth' : 'wired', current: d.deviceId === this.sink }))];
+  },
+  async choose(id) {
+    await audio?.context.setSinkId(id);
+    this.sink = id;
+    save('output', id);
+  },
 };
+const ABOUT = { bluetooth: 'Bluetooth', wired: 'Wired or built in', other: 'Follows the sound settings' };
+const STATE = { connected: 'connected', paired: 'paired', found: 'not paired yet' };
+let moving = false; // while sound is moving to another speaker
+/** List the outputs again. Safe to call at any time. */
+async function drawOutputs() {
+  const list = await outputs.list();
+  $('outlist').replaceChildren(...list.map(o => choice(o.name, ABOUT[o.kind] + (o.state ? `, ${STATE[o.state]}` : ''), async () => {
+    if (moving) return;
+    moving = true;
+    $('outsay').textContent = o.kind === 'bluetooth' ? `Connecting to ${o.name}\u2026` : '';
+    try {
+      await outputs.choose(o.id);
+      $('outsay').textContent = o.kind === 'bluetooth' ? 'Bluetooth adds a delay you will feel when you play. Use a wire for playing, Bluetooth for listening.' : '';
+    } catch (error) { $('outsay').textContent = `${o.name} did not connect: ${error.message}`; }
+    moving = false;
+    drawOutputs();
+  }, { current: o.current })));
+  const find = $('outfind');
+  find.hidden = !(outputs.scan || outputs.able && outputs.hidden);
+  find.textContent = outputs.scan ? 'Find Bluetooth speakers' : 'Show my speakers';
+  return list;
+}
+async function openOutputs() {
+  $('outsay').textContent = outputs.able || outputs.scan ? '' :
+    'Here the sound follows your phone or computer. Connect a Bluetooth speaker in its Bluetooth settings, or plug in a cable, and it switches over.';
+  $('outsheet').showModal();
+  await drawOutputs();
+}
+$('out').onclick = openOutputs;
+$('outfind').onclick = async () => {
+  $('outfind').disabled = true;
+  try {
+    if (outputs.scan) {
+      $('outsay').textContent = 'Looking. Put your speaker in pairing mode.';
+      const often = setInterval(drawOutputs, 1500);
+      try { await outputs.scan(); $('outsay').textContent = ''; } finally { clearInterval(often); }
+    } else {
+      // Browsers only name speakers once a page may use the microphone.
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(t => t.stop());
+      $('outsay').textContent = '';
+    }
+  } catch (error) {
+    $('outsay').textContent = outputs.scan ? `The search stopped: ${error.message}`
+      : 'This page may not list your speakers. Choose the speaker in your sound settings, or allow the microphone here and try again.';
+  }
+  $('outfind').disabled = false;
+  drawOutputs();
+};
+navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
+  const before = outputs.sink;
+  await drawOutputs();
+  // The chosen speaker went away, so carry on through the usual one.
+  if (before && !outputs.sink) { await audio?.context.setSinkId('').catch(() => {}); say('That speaker disconnected. Playing through this device.', true); }
+});
 
 /* ---- Playing ---- */
 
@@ -429,6 +645,7 @@ async function startAudio() {
   if (audio) return audio.context.resume();
   const context = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' });
   try {
+    if (outputs.able && outputs.sink) await context.setSinkId(outputs.sink).catch(() => { outputs.sink = ''; });
     const { node, send } = await makePlayer(context, message => {
       if (message.failed) say(`That capture will not load: ${new TextDecoder().decode(message.failed)}`, true);
       else if (message.stages) { if (playing()) seen = message; }
@@ -516,7 +733,7 @@ $('input').onclose = () => mute(false);
 function report(load) {
   const { baseLatency = 0, outputLatency = 0 } = audio.context, ms = Math.round((baseLatency + outputLatency) * 1000);
   $("speed").textContent = `Browser delay about ${ms} ms plus your interface. Processor ${Math.round(load * 100)}% busy.`;
-  if (load > 0.9 && playing()) say('This device cannot keep up. Open the amp and use its light capture.', true);
+  if (load > 0.9 && playing()) say('This device cannot keep up. Open Amps and pick the built-in Crunch.', true);
 }
 
 /* ---- Tuner ---- */
@@ -577,7 +794,7 @@ function room() {
   const box = $('chain'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   return upright.matches ? { start: rem * 7.25, size: box.clientWidth - rem * 7.25 - 52 } : { start: 50, size: box.clientHeight - 50 - rem * 3.1 };
 }
-// A stage that can only add starts as wide as the plain cable, so adding always looks wider.
+// A stage that is off is just cable. One that can only add starts as wide as the plain cable, so adding always looks wider.
 const PLAIN = { boost: 0.46, drive: 0.46, fuzz: 0.4, echo: 0.36, room: 0.36 };
 const width = ({ stage: s, q, n }) => {
   const least = n === 0 && PLAIN[s.kind] || 0.07;
@@ -615,7 +832,7 @@ function paint(now) {
   for (const c of columns) {
     const box = c.node.getBoundingClientRect(), size = side ? box.height : box.width;
     if (size < 1) continue;
-    const goal = c.stage.on ? width(c) : 0.05, was = eased.get(c.node) ?? 0.05;
+    const goal = c.stage.on ? width(c) : 0.3, was = eased.get(c.node) ?? 0.05;
     const half = calm || Math.abs(goal - was) < 0.001 ? goal : was + (goal - was) * 0.35;
     eased.set(c.node, half);
     cols.push({ from: side ? box.top - origin.top : box.left - origin.left, size, half: half * across.size / 2, i: c.index, on: c.stage.on, focus: c.n === 0 });
@@ -712,7 +929,7 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e =
 
 (async () => {
   for (const [table, into] of [['captures', captures], ['cabs', cabs]]) {
-    try { for (const [key, value] of await store.all(table)) into[key] = { ...value, mine: true, about: 'Loaded from this device' }; } catch { /* no storage here */ }
+    try { for (const [key, value] of await store.all(table)) into[key] = { about: 'Loaded from this device', ...value, mine: true }; } catch { /* no storage here */ }
   }
   rig = checked(saved('rig', null)) ?? rig;
   draw(); say(''); commit();

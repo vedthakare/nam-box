@@ -75,6 +75,7 @@ fn build(root: &Path) -> Result<String> {
         ("engine.js", text(web.join("engine.js"))?),
         ("riff.js", text(web.join("riff.js"))?),
         ("app.js", text(web.join("app.js"))?),
+        ("amps.json", text(web.join("amps.json"))?),
         ("a2.nam", text(models.join("A2.nam"))?),
         ("a1.nam", text(models.join("wavenet_a1_standard.nam"))?),
         (

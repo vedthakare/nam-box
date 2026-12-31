@@ -1,0 +1,142 @@
+{
+ "from": "https://github.com/pelennor2170/NAM_models",
+ "license": "GPL-3.0",
+ "files": "https://raw.githubusercontent.com/pelennor2170/NAM_models/944ca6718581c60cc5365586d2f378d740e181f3/",
+ "amps": [
+  {
+   "key": "twin",
+   "name": "Fender Twin Reverb",
+   "short": "Twin",
+   "group": "Clean",
+   "about": "Big, bright and clean",
+   "by": "Tim R",
+   "file": "Tim R Fender TwinVerb Norm Bright.nam"
+  },
+  {
+   "key": "jcm2000-clean",
+   "name": "Marshall JCM2000, clean",
+   "short": "JCM clean",
+   "group": "Clean",
+   "about": "Clear with a firm low end",
+   "by": "Tim R",
+   "file": "Tim R JCM2000 Clean.nam"
+  },
+  {
+   "key": "jvm-clean",
+   "name": "Marshall JVM, clean",
+   "short": "JVM clean",
+   "group": "Clean",
+   "about": "Modern, open and even",
+   "by": "Phillipe P",
+   "file": "Phillipe P JVM-CL-GR-NoDrive-ESR0,005.nam"
+  },
+  {
+   "key": "ac15",
+   "name": "Vox AC15 Top Boost",
+   "short": "AC15",
+   "group": "Crunch",
+   "about": "Chime that breaks up when you dig in",
+   "by": "Phillipe P",
+   "file": "Phillipe P VOXAC15-TopBoost.nam"
+  },
+  {
+   "key": "magnatone",
+   "name": "Magnatone Super 59",
+   "short": "Super 59",
+   "group": "Crunch",
+   "about": "Vintage amp pushed hard",
+   "by": "Tim R",
+   "file": "Tim R Magnatone Super 59 Mkii Pushed.nam"
+  },
+  {
+   "key": "mig50",
+   "name": "Sovtek MIG-50",
+   "short": "MIG-50",
+   "group": "Crunch",
+   "about": "Raw and loose",
+   "by": "Mikhail K",
+   "file": "Mikhail K Sovtek MIG50.nam"
+  },
+  {
+   "key": "jcm2000-crunch",
+   "name": "Marshall JCM2000, crunch",
+   "short": "JCM2000",
+   "group": "Crunch",
+   "about": "Classic rock rhythm",
+   "by": "Tim R",
+   "file": "Tim R JCM2000 Crunch.nam"
+  },
+  {
+   "key": "dirty-shirley",
+   "name": "Friedman Dirty Shirley Mini",
+   "short": "Shirley",
+   "group": "Crunch",
+   "about": "Thick, with vintage bite",
+   "by": "Sascha S",
+   "file": "Sascha S DirtyShirleyMini_crunch_G6.nam"
+  },
+  {
+   "key": "laney",
+   "name": "Laney GH100S",
+   "short": "GH100S",
+   "group": "Crunch",
+   "about": "Dark crunch for doom and stoner rock",
+   "by": "Phillipe P",
+   "file": "Phillipe P LaneyGH100S-Lo-CrunchGain-ESR0,024.nam"
+  },
+  {
+   "key": "jvm-lead",
+   "name": "Marshall JVM, lead",
+   "short": "JVM lead",
+   "group": "High gain",
+   "about": "Hot-rodded and singing",
+   "by": "Phillipe P",
+   "file": "Phillipe P JVM-OD2-RD-NoDrive-ESR0,003.nam"
+  },
+  {
+   "key": "jet-city",
+   "name": "Jet City, gain at 6",
+   "short": "Jet City",
+   "group": "High gain",
+   "about": "Mid-forward modern rock",
+   "by": "Tim R",
+   "file": "Tim R Jet City G6.nam"
+  },
+  {
+   "key": "5150",
+   "name": "5150 Block Letter",
+   "short": "5150",
+   "group": "High gain",
+   "about": "The 90s metal rhythm sound",
+   "by": "Helga B",
+   "file": "Helga B 5150 BlockLetter - NoBoost.nam"
+  },
+  {
+   "key": "6505",
+   "name": "Peavey 6505+, red channel",
+   "short": "6505+",
+   "group": "High gain",
+   "about": "Tight and aggressive",
+   "by": "Helga B",
+   "file": "Helga B 6505+ Red Ch - NoBoost rock.nam"
+  },
+  {
+   "key": "mark-iv",
+   "name": "Mesa Mark IV",
+   "short": "Mark IV",
+   "group": "High gain",
+   "about": "Focused and cutting",
+   "by": "Roman A",
+   "file": "Roman A LT_MESA_MARKIV_1.nam"
+  },
+  {
+   "key": "splawn",
+   "name": "Splawn Pro Mod, third gear",
+   "short": "Splawn",
+   "group": "High gain",
+   "about": "Marshall roots, much more gain",
+   "by": "Tim R",
+   "file": "Tim R Splawn Pro Mod 3rd Gear - G12.nam"
+  }
+ ]
+}

@@ -12,11 +12,15 @@
 <body>
 <header>
   <button id="rigs" class="rig" aria-haspopup="dialog"><span id="rigname"></span></button>
-  <button id="undo" disabled>Undo</button>
-  <button id="tune" aria-haspopup="dialog">Tune</button>
   <div class="source" role="group" aria-label="What to play">
     <button id="riff" aria-pressed="false">Riff</button>
     <button id="guitar" aria-pressed="false">Guitar</button>
+  </div>
+  <div class="menu">
+    <button id="undo" disabled>Undo</button>
+    <button id="amps" aria-haspopup="dialog">Amps</button>
+    <button id="out" aria-haspopup="dialog">Output</button>
+    <button id="tune" aria-haspopup="dialog">Tune</button>
   </div>
 </header>
 <main>
@@ -26,6 +30,7 @@
 <footer>
   <p id="hint" role="status"></p>
   <div id="tools"></div>
+  <div id="scenes" role="group" aria-label="Scene"></div>
 </footer>
 
 <dialog id="shelf" aria-labelledby="shelfname">
@@ -43,10 +48,20 @@
 </dialog>
 
 <dialog id="ampsheet" aria-labelledby="ampsname">
-  <h2 id="ampsname">Amp captures</h2>
-  <div id="amplist" class="list"></div>
-  <p>Find thousands of free captures at <a href="https://www.tone3000.com" target="_blank" rel="noopener">tone3000.com</a>.</p>
-  <form method="dialog"><button type="button" class="main" id="pickamp">Load a .nam file</button><button>Close</button></form>
+  <h2 id="ampsname">Choose an amp</h2>
+  <button class="main" id="pickamp">Load .nam files</button>
+  <p>You can also drop files anywhere on the page. Free ones are at <a href="https://www.tone3000.com" target="_blank" rel="noopener">tone3000.com</a>.</p>
+  <p id="ampsay" role="status"></p>
+  <div id="amplist"></div>
+  <p class="fine">Real amps captured by the <a href="https://github.com/pelennor2170/NAM_models" target="_blank" rel="noopener">NAM community</a>, GPL-3.0. Each downloads once and stays on this device.</p>
+  <form method="dialog"><button>Done</button></form>
+</dialog>
+
+<dialog id="outsheet" aria-labelledby="outname">
+  <h2 id="outname">Play through</h2>
+  <div id="outlist" class="list"></div>
+  <p id="outsay" role="status"></p>
+  <form method="dialog"><button type="button" id="outfind" hidden></button><button>Done</button></form>
 </dialog>
 
 <dialog id="tuner" aria-labelledby="note">
@@ -65,9 +80,10 @@
   <form method="dialog"><button type="button" id="stopguitar">Stop</button><button class="main">Play</button></form>
 </dialog>
 
-<input type="file" id="ampfile" accept=".nam,application/json" hidden>
+<input type="file" id="ampfile" multiple hidden>
 <input type="file" id="irfile" accept=".wav,audio/*" hidden>
 
+<script type="application/json" id="catalog">{{amps.json}}</script>
 <script type="application/json" id="cap-a2">{{a2.nam}}</script>
 <script type="application/json" id="cap-a1">{{a1.nam}}</script>
 <script type="text/plain" id="wasm">{{wasm}}</script>

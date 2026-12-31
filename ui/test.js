@@ -5,6 +5,7 @@
 'use strict';
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const PAGE = 'file://' + path.join(__dirname, '../target/nam-box.html');
@@ -109,16 +110,90 @@ const tests = {
   },
   async 'captures load, last through a reload, and bad files are refused'(page) {
     await col(page, 'amp').click();
-    await page.click('text=Change amp');
+    await page.click('#amps');
     await page.setInputFiles('#ampfile', path.join(MODELS, 'lstm.nam'));
     await page.waitForFunction(() => document.querySelector('[data-kind=amp]').dataset.id && localStorage.rig.includes('lstm.nam'));
     await page.waitForTimeout(300);
     await page.setInputFiles('#ampfile', path.join(__dirname, 'test.js'));
-    await page.waitForSelector('#hint.bad');
-    assert.match(await text(page, '#hint'), /will not load/);
+    await page.waitForSelector('#ampsay:not(:empty)');
+    assert.match(await text(page, '#ampsay'), /will not load/);
     await page.reload();
     await page.waitForSelector('.stage');
     assert.match(await text(page, '[data-kind=amp] .col >> nth=0 >> b'), /lstm/);
+  },
+  async 'ready-made amps download once, change the sound and work offline after'(page) {
+    let asked = 0;
+    const model = fs.readFileSync(path.join(MODELS, 'wavenet_a1_standard.nam'));
+    await page.route('https://raw.githubusercontent.com/**', route => { asked++; return asked === 1 ? route.abort() : route.fulfill({ body: model, headers: { 'access-control-allow-origin': '*' } }); });
+    await page.click('#amps');
+    assert.equal(await page.locator('#amplist button b').count(), 17);
+    await page.click('#amplist >> text=Fender Twin Reverb');
+    await page.waitForFunction(() => /did not load/.test(document.getElementById('ampsay').textContent));
+    await page.click('#amplist >> text=Fender Twin Reverb');
+    await page.waitForSelector('#amplist [aria-current=true] >> text=Fender Twin Reverb');
+    assert.equal(await text(page, '[data-kind=amp] .col >> nth=0 >> b'), 'Twin');
+    await page.waitForTimeout(500);
+    await page.reload();
+    await page.waitForSelector('.stage');
+    assert.equal(await text(page, '[data-kind=amp] .col >> nth=0 >> b'), 'Twin');
+    assert.equal(asked, 2);
+  },
+  async 'an amp file can be dropped on the page, even with no amp in the rig'(page) {
+    await col(page, 'amp').click();
+    await page.locator('#tools').getByText('Remove').click();
+    const files = await page.evaluateHandle(body => {
+      const carry = new DataTransfer();
+      carry.items.add(new File([body], 'Dropped amp.nam'));
+      return carry;
+    }, fs.readFileSync(path.join(MODELS, 'lstm.nam'), 'utf8'));
+    await page.dispatchEvent('main', 'drop', { dataTransfer: files });
+    await page.waitForFunction(() => document.querySelector('[data-kind=amp] .col b')?.textContent === 'Dropped amp');
+    assert.equal(await kinds(page), 'input gate boost drive amp cab room output');
+  },
+  async 'scenes keep their own settings and the volume stays put'(page) {
+    const rhythm = await value(page, 'drive'), volume = await value(page, 'output');
+    await page.click('#scenes >> text=Clean');
+    assert(await page.locator('[data-kind=drive].off').count());
+    await pull(page, 'amp', 0, -50);
+    await pull(page, 'output', 0, 40);
+    const clean = await value(page, 'amp'), quiet = await value(page, 'output');
+    assert(quiet < volume);
+    await page.click('#scenes >> text=Rhythm');
+    assert.equal(await page.locator('.stage.off').count(), 0);
+    assert.equal(await value(page, 'drive'), rhythm);
+    assert.equal(await value(page, 'output'), quiet);
+    await page.reload();
+    await page.waitForSelector('.stage');
+    await page.keyboard.press('1');
+    assert.equal(await value(page, 'amp'), clean);
+    await page.click('#rigs');
+    await page.click('#riglist >> text=Wall of fuzz');
+    assert.equal(await value(page, 'output'), quiet);
+  },
+  async 'the output can be chosen and is remembered'(page) {
+    // The test browser has no speakers, so give it two and note where sound is sent.
+    await page.addInitScript(() => {
+      window.sent = [];
+      const real = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+      navigator.mediaDevices.enumerateDevices = async () => [...(await real()).filter(d => d.kind !== 'audiooutput'),
+        { kind: 'audiooutput', deviceId: 'usb', label: 'Headphones (USB)' }, { kind: 'audiooutput', deviceId: 'bt', label: 'Party Box (Bluetooth)' }];
+      AudioContext.prototype.setSinkId = async function (id) { window.sent.push(id); };
+    });
+    await page.reload();
+    await page.waitForSelector('.stage');
+    await page.click('#out');
+    await page.waitForSelector('#outlist >> text=Party Box');
+    assert.equal(await page.locator('#outlist button').count(), 3);
+    await page.click('#outlist >> text=Party Box');
+    await page.waitForSelector('#outlist [aria-current=true] >> text=Party Box');
+    assert.match(await text(page, '#outsay'), /delay/);
+    await page.click('#outsheet >> text=Done');
+    await page.click('#riff');
+    await page.waitForFunction(() => window.sent.includes('bt'));
+    await page.reload();
+    await page.waitForSelector('.stage');
+    await page.click('#out');
+    await page.waitForSelector('#outlist [aria-current=true] >> text=Party Box');
   },
   async 'a cab file loads'(page) {
     await col(page, 'cab').click();

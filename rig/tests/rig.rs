@@ -98,6 +98,21 @@ fn the_amp_stage_is_the_capture() {
 }
 
 #[test]
+fn a_capture_that_does_not_state_its_loudness_is_levelled() {
+    // The A1 test file has no loudness; the A2 one does.
+    let [stated, measured] = ["A2", "wavenet_a1_standard"].map(|name| {
+        let mut rig = with(Kind::Amp);
+        rig.set_amp(2, amp(name));
+        rig.reset();
+        20.0 * rms(&play(&mut rig, tone(0.05, 9600))[4800..]).log10()
+    });
+    assert!(
+        (stated - measured).abs() < 6.0,
+        "{stated} dB, {measured} dB"
+    );
+}
+
+#[test]
 fn turning_a_control_or_bypassing_does_not_click() {
     let mut rig = with(Kind::Boost);
     let limit = 0.1 * 10f32.powf(1.5) * 220.0 * std::f32::consts::TAU / RATE * 1.6;

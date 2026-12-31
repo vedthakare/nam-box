@@ -16,7 +16,12 @@ through any audio interface plugged into the computer; use headphones.
 
 The signal runs from guitar to speaker. Pull a stage wider for more gain, tap it for its
 other controls, and tap **+** to add another. The colour shows how hard the sound is being
-squashed. `target/nam-box.html` is the same page as one file, which works without the server.
+squashed. **Clean**, **Rhythm** and **Lead** are three versions of the same rig that switch
+without a gap.
+
+**Amps** lists 15 ready-made amps and loads your own `.nam` files, which you can also drop on
+the page. **Output** picks the speaker, wired or Bluetooth, where the browser allows it.
+`target/nam-box.html` is the same page as one file, which works without the server.
 
 ## Render a file
 
@@ -67,6 +72,10 @@ To check the page in a real browser, with [Playwright](https://playwright.dev) i
 
 The test models and `example.wav` come from NeuralAmpModelerCore (MIT, see
 `engine/tests/fixtures/LICENSE-NeuralAmpModelerCore`).
+
+The ready-made amps listed in `ui/web/amps.json` are not part of this repository. The page
+downloads each one from [NAM_models](https://github.com/pelennor2170/NAM_models) (GPL-3.0),
+captured by the people named beside it.
 
 The page's typeface is [Anybody](https://github.com/Etcetera-Type-Co/Anybody) (SIL Open Font
 License, see `ui/web/LICENSE-anybody.txt`).
