@@ -444,6 +444,7 @@ async function takeAmp(key, capture) {
   const failed = still.apply([['load_amp', AMP, capture.data]]);
   if (failed) return new TextDecoder().decode(failed);
   captures[key] = { ...capture, mine: true };
+  navigator.storage?.persist?.().catch(() => {}); // Safari may clear a page's files after a week without a visit
   heard.amp = null;
   store.run('captures', 'readwrite', t => t.put({ name: capture.name, about: capture.about, data: capture.data }, key))
     .catch(() => ampSay(`${capture.name} is loaded, but this browser will not keep it for next time.`));
@@ -611,17 +612,18 @@ const outputs = {
 const ABOUT = { bluetooth: 'Bluetooth', wired: 'Wired or built in', other: 'Follows the sound settings' };
 const STATE = { connected: 'connected', paired: 'paired', found: 'not paired yet' };
 let moving = false; // while sound is moving to another speaker
+const outSay = (text, bad = false) => { $('outsay').textContent = text; $('outsay').classList.toggle('bad', bad); };
 /** List the outputs again. Safe to call at any time. */
 async function drawOutputs() {
   const list = await outputs.list();
   $('outlist').replaceChildren(...list.map(o => choice(o.name, ABOUT[o.kind] + (o.state ? `, ${STATE[o.state]}` : ''), async () => {
     if (moving) return;
     moving = true;
-    $('outsay').textContent = o.kind === 'bluetooth' ? `Connecting to ${o.name}\u2026` : '';
+    outSay(o.kind === 'bluetooth' ? `Connecting to ${o.name}\u2026` : '');
     try {
       await outputs.choose(o.id);
-      $('outsay').textContent = o.kind === 'bluetooth' ? 'Bluetooth adds a delay you will feel when you play. Use a wire for playing, Bluetooth for listening.' : '';
-    } catch (error) { $('outsay').textContent = `${o.name} did not connect: ${error.message}`; }
+      outSay(o.kind === 'bluetooth' ? 'Bluetooth adds a delay you will feel when you play. Use a wire for playing, Bluetooth for listening.' : '');
+    } catch (error) { outSay(`${o.name} did not connect: ${error.message}`, true); }
     moving = false;
     drawOutputs();
   }, { current: o.current })));
@@ -631,8 +633,8 @@ async function drawOutputs() {
   return list;
 }
 async function openOutputs() {
-  $('outsay').textContent = outputs.able || outputs.scan ? '' :
-    'Here the sound follows your phone or computer. Connect a Bluetooth speaker in its Bluetooth settings, or plug in a cable, and it switches over.';
+  outSay(outputs.able || outputs.scan ? '' :
+    'Here the sound follows your phone or computer. Connect a Bluetooth speaker in its Bluetooth settings, or plug in a cable, and it switches over.');
   $('outsheet').showModal();
   await drawOutputs();
 }
@@ -641,18 +643,18 @@ $('outfind').onclick = async () => {
   $('outfind').disabled = true;
   try {
     if (outputs.scan) {
-      $('outsay').textContent = 'Looking. Put your speaker in pairing mode.';
+      outSay('Looking. Put your speaker in pairing mode.');
       const often = setInterval(drawOutputs, 1500);
-      try { await outputs.scan(); $('outsay').textContent = ''; } finally { clearInterval(often); }
+      try { await outputs.scan(); outSay(''); } finally { clearInterval(often); }
     } else {
       // Browsers only name speakers once a page may use the microphone.
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach(t => t.stop());
-      $('outsay').textContent = '';
+      outSay('');
     }
   } catch (error) {
-    $('outsay').textContent = outputs.scan ? `The search stopped: ${error.message}`
-      : 'This page may not list your speakers. Choose the speaker in your sound settings, or allow the microphone here and try again.';
+    outSay(outputs.scan ? `The search stopped: ${error.message}`
+      : 'This page may not list your speakers. Choose the speaker in your sound settings, or allow the microphone here and try again.', true);
   }
   $('outfind').disabled = false;
   drawOutputs();
@@ -668,6 +670,15 @@ navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
 
 let source = null, starting = false, muted = false;
 const playing = () => source !== null;
+/** Tell an iPhone what the sound is for. Otherwise its silent switch mutes the page. */
+function session(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* it decides */ } }
+let awake = null;
+/** Keep the screen on while there is something to watch, where the browser allows it. */
+async function stayAwake() {
+  const want = playing() && document.visibilityState === 'visible';
+  if (!want) { awake?.release().catch(() => {}); awake = null; }
+  else if (!awake || awake.released) awake = await navigator.wakeLock?.request('screen').catch(() => null) ?? null;
+}
 const mute = on => { muted = on; audio?.send({ muted }); box?.mute(on || hushed); };
 /** Put the engine on the audio thread, or in the page where the browser forbids that. */
 async function makePlayer(context, tell) {
@@ -686,6 +697,7 @@ async function makePlayer(context, tell) {
 async function startAudio() {
   if (audio) return audio.context.resume();
   const context = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' });
+  context.resume(); // now, while the tap still counts: Safari ignores it later
   try {
     if (outputs.able && outputs.sink) await context.setSinkId(outputs.sink).catch(() => { outputs.sink = ''; });
     const { node, send } = await makePlayer(context, message => {
@@ -703,6 +715,7 @@ async function startAudio() {
 function setSource(next) {
   source = next;
   audio?.send({ source: next });
+  stayAwake();
   $('riff').setAttribute('aria-pressed', next === 'riff');
   $('guitar').setAttribute('aria-pressed', next === 'guitar');
   if (next !== 'guitar') {
@@ -713,9 +726,11 @@ function setSource(next) {
   if (!next) { stillDue = true; setTimeout(() => { if (!source) audio?.context.suspend(); }, 150); }
 }
 $('riff').onclick = async () => {
-  if (source === 'riff') return setSource(null);
+  // A phone call or a locked screen may have stopped the sound. Then a tap brings it back.
+  if (source === 'riff' && audio.context.state === 'running') return setSource(null);
   if (starting) return;
   starting = true;
+  session('playback');
   try { await startAudio(); setSource('riff'); say(''); }
   catch { say('This browser could not start the sound. Try a current Chrome, Edge, Firefox or Safari.', true); }
   starting = false;
@@ -730,6 +745,7 @@ async function connect(device) {
     return false;
   }
   starting = true;
+  session('play-and-record');
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
       echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, sampleRate: RATE,
@@ -877,14 +893,19 @@ function paint(now) {
     const goal = c.stage.on ? width(c) : 0.3, was = eased.get(c.node) ?? 0.05;
     const half = calm || Math.abs(goal - was) < 0.001 ? goal : was + (goal - was) * 0.35;
     eased.set(c.node, half);
-    cols.push({ from: side ? box.top - origin.top : box.left - origin.left, size, half: half * across.size / 2, i: c.index, on: c.stage.on, id: c.stage.id, node: c.node });
+    const from = side ? box.top - origin.top : box.left - origin.left;
+    cols.push({ from, size, center: from + size / 2, half: half * across.size / 2, i: c.index, on: c.stage.on, id: c.stage.id, node: c.node });
   }
   if (!cols.length) return;
+  // The ends run on to the edges of the glass, beside the camera.
+  const head = cols[0], tail = cols.at(-1), past = side ? 0 : origin.width - $('chain').clientWidth;
+  if (past && head.from > 0) { head.size += head.from; head.from = 0; }
+  if (past && tail.from + tail.size < length) tail.size = length - tail.from;
   for (const node of eased.keys()) if (!node.isConnected) eased.delete(node);
 
   const body = pen.createLinearGradient(0, 0, length, 0);
   for (const c of cols) {
-    const at = clamp((c.from + c.size / 2) / length, 0, 1), rgb = heatAt(hotNow[c.i]);
+    const at = clamp(c.center / length, 0, 1), rgb = heatAt(hotNow[c.i]);
     body.addColorStop(at, c.on ? css(rgb) : css(rgb, 0.6));
   }
   pen.clearRect(0, 0, length, side ? wide : tall);
@@ -917,7 +938,7 @@ function paint(now) {
     if (learned && c.id !== open && !c.node.matches(':hover,.pulled,:focus-visible')) continue;
     pen.fillStyle = '#f3f6f8';
     pen.beginPath();
-    pen.roundRect(c.from + c.size / 2 - 13, middle + (side ? 1 : -1) * c.half - 2.5, 26, 5, 2.5);
+    pen.roundRect(c.center - 13, middle + (side ? 1 : -1) * c.half - 2.5, 26, 5, 2.5);
     pen.fill();
   }
 
@@ -961,6 +982,16 @@ function paint(now) {
   }
 }
 
+document.addEventListener('visibilitychange', () => {
+  stayAwake();
+  if (document.visibilityState === 'visible' && playing()) audio?.context.resume().catch(() => {});
+});
+// Safari goes back a page when a pull starts at the screen's edge or runs sideways. Pulls are ours.
+$('chain').addEventListener('touchstart', e => {
+  const x = e.touches[0].clientX;
+  if (e.cancelable && (x < 32 || x > innerWidth - 32) && e.target.closest('.col')) e.preventDefault();
+}, { passive: false });
+$('chain').addEventListener('touchmove', e => { if (e.cancelable && $('chain').querySelector('.pulled')) e.preventDefault(); }, { passive: false });
 upright.addEventListener('change', () => say(''));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
@@ -1002,6 +1033,7 @@ function startBox() {
         const plain = !rig.scenes?.length;
         if (plain) Object.assign(rig, { scene: 1, scenes: makeScenes(rig.stages) });
         source = 'guitar'; // always playing
+        stayAwake();
         draw();
         if (plain) commit();
       } else if (news.set) {
@@ -1028,6 +1060,12 @@ function startBox() {
     list: async () => { try { return await (await fetch('/outputs')).json(); } catch { return []; } },
     choose: id => move('choose', id),
     scan: () => move('scan'),
+  });
+  // While the phone slept the connection may have died without a word, so make a new one.
+  let left = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') left = Date.now();
+    else if (left && Date.now() - left > 10_000) box.refresh();
   });
   $('hush').onclick = () => {
     hushed = !hushed;

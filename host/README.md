@@ -13,6 +13,9 @@ processor, so delay, dropouts and processor load on a Pi are all unmeasured.
 2. Install [Rust](https://rustup.rs), then get this repository.
 3. Run `host/install.sh`. It builds everything and starts the program at every boot.
 4. On a phone on the same Wi-Fi, open the address it prints.
+5. On an iPhone, use Safari's Share button and **Add to Home Screen**, so the app fills the
+   screen. Set Settings > Display & Brightness > Auto-Lock to **Never** while it sits in the box,
+   because the app cannot keep the screen on by itself over plain Wi-Fi addresses.
 
 The program uses the first interface that has an input. It keeps trying if there is none, so
 the interface can be plugged in at any time. `nam-host --list` shows what it can see. Put other
