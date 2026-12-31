@@ -77,6 +77,11 @@ pub struct Card {
     pub records: bool,
 }
 
+/// The card in an ALSA name such as `hw:CARD=USB,DEV=0`, without the device on it.
+pub fn card_of(pcm: &str) -> &str {
+    pcm.split(',').next().unwrap_or(pcm)
+}
+
 /// How the interface is to be run.
 #[derive(Clone, Debug)]
 pub struct Setup {
@@ -517,6 +522,13 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn devices_on_one_card_are_told_from_other_cards() {
+        let board = card_of("hw:CARD=Box,DEV=0");
+        assert_eq!(board, card_of("hw:CARD=Box,DEV=1"));
+        assert_ne!(board, card_of("hw:CARD=Headphones,DEV=0"));
     }
 
     #[test]

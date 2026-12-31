@@ -25,6 +25,7 @@ Options:
     --port N          where phones connect (default: 8080)
     --data FOLDER     where rigs and captures are kept (default: nam-box-data)
     --page FILE       the page for phones (default: target/nam-box.html)
+    --amps FOLDER     ready-made amps, so that phones need no internet to choose one
     --pretend FILE    play this WAV over and over instead of using a sound card";
 
 struct Options {
@@ -32,6 +33,7 @@ struct Options {
     port: u16,
     data: PathBuf,
     page: PathBuf,
+    amps: Option<PathBuf>,
     pretend: Option<PathBuf>,
     task: Task,
 }
@@ -54,6 +56,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         port: 8080,
         data: "nam-box-data".into(),
         page: "target/nam-box.html".into(),
+        amps: None,
         pretend: None,
         task: Task::Play,
     };
@@ -71,6 +74,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--port" => options.port = number(value()?, 1, 65_535)? as u16,
             "--data" => options.data = value()?.into(),
             "--page" => options.page = value()?.into(),
+            "--amps" => options.amps = Some(value()?.into()),
             "--pretend" => options.pretend = Some(value()?.into()),
             "--list" => options.task = Task::List,
             "--measure-delay" => options.task = Task::Measure,
@@ -173,6 +177,7 @@ fn play(options: Options) -> Result<(), String> {
     let app = server::App {
         control: control.clone(),
         page: page.into(),
+        amps: options.amps.map(Arc::new),
         pictures,
     };
     let runtime = tokio::runtime::Builder::new_current_thread()

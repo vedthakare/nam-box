@@ -17,6 +17,7 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
@@ -31,6 +32,8 @@ const SILENT: Duration = Duration::from_secs(15);
 pub struct App {
     pub control: Arc<Control>,
     pub page: Arc<str>,
+    /// Where the ready-made amps are, so that they work without the internet.
+    pub amps: Option<Arc<PathBuf>>,
     pub pictures: watch::Receiver<Bytes>,
 }
 
@@ -43,7 +46,9 @@ fn sorry(why: String) -> (StatusCode, String) {
 pub fn routes(app: App) -> Router {
     Router::new()
         .route("/", get(page))
+        .route("/hello", get(hello))
         .route("/live", get(live))
+        .route("/amps/{file}", get(amp))
         .route("/captures", post(add_capture).delete(delete_capture))
         .route("/cabs", post(add_cab).delete(delete_cab))
         .route("/outputs", get(outputs))
@@ -78,6 +83,24 @@ async fn same_site(request: Request, next: Next) -> Response {
 async fn page(State(app): State<App>) -> impl IntoResponse {
     let page = Html(app.page.to_string());
     ([(header::CACHE_CONTROL, "no-store")], page)
+}
+
+/// How the phone app tells the box from anything else at the same address.
+async fn hello() -> impl IntoResponse {
+    let hello = serde_json::json!({ "box": "nam-box", "version": 1 });
+    ([(header::CACHE_CONTROL, "no-store")], Json(hello))
+}
+
+async fn amp(State(app): State<App>, Path(file): Path<String>) -> Response {
+    let plain = |key: &str| key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    let known = file.strip_suffix(".json").is_some_and(plain);
+    let Some(path) = app.amps.filter(|_| known).map(|amps| amps.join(file)) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    match tokio::task::spawn_blocking(|| std::fs::read(path)).await {
+        Ok(Ok(amp)) => ([(header::CONTENT_TYPE, "application/json")], amp).into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 #[derive(Deserialize)]

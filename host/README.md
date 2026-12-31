@@ -8,19 +8,48 @@ processor, so delay, dropouts and processor load on a Pi are all unmeasured.
 
 ## Set it up on a Pi
 
-1. Install Raspberry Pi OS **Lite** (64-bit). The desktop version has its own sound system,
-   which can hold on to the interface and the Bluetooth speaker.
+1. Install Raspberry Pi OS **Lite** (64-bit) with Raspberry Pi Imager. In its settings, choose
+   the hostname `nam-box`, turn on SSH, and enter your home Wi-Fi and its country. The desktop
+   version has its own sound system, which can hold on to the interface and the Bluetooth
+   speaker.
 2. Install [Rust](https://rustup.rs), then get this repository.
-3. Run `host/install.sh`. It builds everything and starts the program at every boot.
-4. On a phone on the same Wi-Fi, open the address it prints.
-5. On an iPhone, use Safari's Share button and **Add to Home Screen**, so the app fills the
-   screen. Set Settings > Display & Brightness > Auto-Lock to **Never** while it sits in the box,
-   because the app cannot keep the screen on by itself over plain Wi-Fi addresses.
+3. Run `host/install.sh`. It needs the internet, and it is the only thing that does. It ends by
+   showing the name, password and code of the box's own Wi-Fi network. Write them on the box.
+4. Run `sudo reboot`. On your phone, join the box's network and open the phone app or
+   <http://10.42.0.1>.
+5. For an iPhone there is an [app](../ios/README.md). In Safari instead, use the Share button and
+   **Add to Home Screen**, and set Settings > Display & Brightness > Auto-Lock to **Never** while
+   the phone sits in the box, because a web page cannot keep the screen on here.
 
 The program uses the first interface that has an input. It keeps trying if there is none, so
 the interface can be plugged in at any time. `nam-host --list` shows what it can see. Put other
 options, such as `OPTIONS="--device hw:CARD=USB,DEV=0 --input 2"`, in `/etc/default/nam-box`
 and run `sudo systemctl restart nam-box`. `nam-host --help` lists them.
+
+## Its own Wi-Fi
+
+The box needs no internet and no other Wi-Fi. Every time it is switched on it starts a network
+of its own, named `nam-box-` and four characters, and starts playing. The network has a random
+password, made on the Pi. Anyone who joins can control the box; there is no other password.
+Ready-made amps are kept on the box.
+
+- `nam-box-wifi` shows the name, password and code again.
+- `nam-box-wifi home` joins the home Wi-Fi the Pi knows, to update the box.
+  `nam-box-wifi home NAME` joins another. The box then has the address `http://nam-box.local`.
+- `nam-box-wifi own` goes back. The box also goes back when home Wi-Fi is lost, and the next
+  time it is switched on.
+
+The Pi's Wi-Fi does one or the other, not both. A network cable works alongside either.
+
+The network is at 5 GHz, because Bluetooth uses 2.4 GHz and shares the Pi's radio chip. If 5 GHz
+cannot start, the box uses 2.4 GHz, where Bluetooth sound is more likely to break up.
+
+An iPhone keeps using mobile data for the internet while it is joined, because the box says it
+has no way there. Some Android phones may refuse such a network. If yours does, delete
+`/etc/NetworkManager/dnsmasq-shared.d/nam-box.conf` and restart the box.
+
+**None of this has been tried on a Pi's radio.** The settings load in NetworkManager, and a
+simulated device on a simulated cable was given an address, with no gateway, as intended.
 
 ## Measure it
 
@@ -71,9 +100,8 @@ the value. To make fast turns go further, the board can send more clicks than we
   their own clocks, by stretching the sound by up to 0.3%.
 - `control.rs` holds the settings. Phones and knobs change them there, and every phone is told.
 - `server.rs` serves the page and one WebSocket for each phone. `ui/web/box.js` is the other end.
+- `wifi.sh` makes the box's network. `install.sh` puts it on the Pi as `nam-box-wifi`.
 - `bluetooth.rs` pairs through BlueZ. BlueALSA then makes the speaker a sound card.
-
-Anyone on the same Wi-Fi can control the box. There is no password.
 
 ## Try it without a Pi
 
