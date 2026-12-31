@@ -1,0 +1,24 @@
+[package]
+name = "board"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "nam-box-audio"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+logic = { path = "../logic" }
+cortex-m = { version = "0.7", features = ["inline-asm"] }
+cortex-m-rt = "0.7"
+embassy-executor = { version = "0.10", features = ["platform-cortex-m", "executor-thread", "executor-interrupt"] }
+embassy-rp = { version = "0.10", features = ["rp235xa", "time-driver", "critical-section-impl", "unstable-pac", "rt"] }
+embassy-sync = "0.8"
+embassy-time = "0.5"
+embassy-futures = "0.1"
+embassy-usb = "0.6"
+panic-reset = "0.1"
+static_cell = "2"

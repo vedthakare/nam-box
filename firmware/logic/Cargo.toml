@@ -1,0 +1,13 @@
+[package]
+name = "logic"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+embassy-usb = "0.6"
+pio = "0.3"
+
+[dev-dependencies]
+embassy-usb-driver = "0.2"
+embassy-futures = "0.1"
