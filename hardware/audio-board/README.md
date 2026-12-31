@@ -62,7 +62,10 @@ The rule and electrical checks pass, but they cannot see these:
 - [ ] Check which face the EC11E shaft length is measured from. The enclosure allows for a tip
       20 or 26.5 mm above the board.
 - [ ] Choose the 3.5 mm panel headphone jack. It needs left, right, ground and a tip break
-      contact. None has been picked.
+      contact. It must reach no more than 15 mm behind the front wall, lugs included, be at most
+      8 mm wide, and have a bushing that passes a 3 mm wall with its nut on. None has been picked.
+- [ ] If a shield can is ever fitted, buy one about 7 mm tall inside. The relay is 5.57 mm tall,
+      so a 6 mm can is too close.
 - [ ] Confirm the board outline and holes against the current enclosure model.
 - [ ] Check stock and lifecycle for every line of `bom.csv`. Prices have not been looked up.
 
