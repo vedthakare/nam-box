@@ -1,6 +1,7 @@
 # Firmware interface
 
-What the Pico 2 firmware on the audio board must do. No firmware exists yet.
+What the Pico 2 firmware on the audio board must do. The firmware is in
+[PR 6](https://github.com/vedthakare/nam-box/pull/6).
 
 ## Pins
 
@@ -31,7 +32,8 @@ unplugged, and audio must work without it.
 
 ## Clock and converters
 
-- A system clock of 153.6 MHz divides evenly to the bit clock, which keeps jitter down. USB
+- A system clock of 76.8 MHz divides evenly to the bit clock, which keeps jitter down, and
+  stays within the RP2350's 150 MHz rating. USB
   needs its own 48 MHz clock.
 - The DACs need no setup. The ADC is a clock follower that makes its own clocks from BCK. Set
   channel 1 to differential input 1 (GUITAR) and channel 2 to differential input 2 (RETURN).
@@ -65,7 +67,8 @@ Knobs send clicks, not positions. Any MIDI channel.
 | Program change 0, 1, 2 | Clean, rhythm, lead (optional footswitches). 10 and up = saved rigs. |
 
 - The computer treats one click as 0.5 dB, or 1 dB for the main volume.
-- When USB connects, send all six jack states and the pad state.
+- When USB connects, send all six jack states and the pad state. Repeat them once a second,
+  because Linux drops MIDI until a program reads it.
 - The pad is off after power-up. Mute briefly while the relay switches.
 - Knob pushes are read by the hardware but have no message yet.
 
