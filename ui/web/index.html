@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nam box</title>
+<meta name="claude:search" content="A touchscreen guitar amp. The guitar's waveform runs through a glowing pipe from guitar to speaker, and you pull each stage wider for more gain, add boosts, drives and effects between stages, and hear a neural amp capture change live. Also: amp simulator, pedalboard, Neural Amp Modeler, guitar rig.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14191e">
+<style>@font-face{font-family:Anybody;font-weight:100 900;font-stretch:50% 150%;src:url(data:font/woff2;base64,{{font}}) format("woff2")}
+{{style.css}}</style>
+</head>
+<body>
+<header>
+  <button id="rigs" class="rig" aria-haspopup="dialog"><span id="rigname"></span></button>
+  <div class="menu">
+    <button id="amps" aria-haspopup="dialog">Amps</button>
+    <button id="add" aria-haspopup="dialog">Add pedal</button>
+    <button id="out" aria-haspopup="dialog">Output</button>
+    <button id="tune" aria-haspopup="dialog">Tune</button>
+    <button id="undo" disabled>Undo</button>
+  </div>
+  <div class="source" role="group" aria-label="What to play">
+    <button id="riff" aria-pressed="false">Riff</button>
+    <button id="guitar" aria-pressed="false">Guitar</button>
+  </div>
+  <div class="onbox">
+    <button id="hush" aria-pressed="false">Mute</button>
+    <button id="live" aria-haspopup="dialog">Live</button>
+  </div>
+</header>
+<main>
+  <canvas id="signal" aria-hidden="true"></canvas>
+  <div id="chain"></div>
+</main>
+<footer>
+  <p id="hint" role="status"></p>
+  <div id="scenes" class="tabs" role="group" aria-label="Scene"></div>
+  <div id="tools"></div>
+</footer>
+
+<dialog id="shelf" aria-labelledby="shelfname">
+  <div class="bar"><h2 id="shelfname">Add</h2><form method="dialog"><button>Done</button></form></div>
+  <div id="kinds" class="list"></div>
+</dialog>
+
+<dialog id="rigsheet" aria-labelledby="rigsname">
+  <div class="bar"><h2 id="rigsname">Rigs</h2><form method="dialog"><button>Done</button></form></div>
+  <div id="riglist" class="list"></div>
+  <form id="saverig"><label for="newname">Save this sound as</label>
+    <div class="row"><input id="newname" maxlength="28" autocomplete="off" required><button class="main">Save rig</button></div></form>
+</dialog>
+
+<dialog id="ampsheet" aria-labelledby="ampsname">
+  <div class="bar"><h2 id="ampsname">Amps</h2><form method="dialog"><button>Done</button></form></div>
+  <div class="row"><div id="amptabs" class="tabs" role="group" aria-label="Kind of amp"></div>
+    <button class="main" id="pickamp">Load .nam files</button></div>
+  <p id="ampsay" role="status"></p>
+  <div id="amplist" class="list"></div>
+  <button type="button" id="ampsize" hidden></button>
+  <p id="ampnote" class="fine"></p>
+</dialog>
+
+<dialog id="cabsheet" aria-labelledby="cabsname">
+  <div class="bar"><h2 id="cabsname">Cab</h2><form method="dialog"><button>Done</button></form></div>
+  <div id="cablist" class="list"></div>
+  <button type="button" class="main" id="pickcab">Load a .wav cab file</button>
+</dialog>
+
+<dialog id="outsheet" aria-labelledby="outname">
+  <div class="bar"><h2 id="outname">Play through</h2><form method="dialog"><button>Done</button></form></div>
+  <div id="outlist" class="list"></div>
+  <p id="outsay" role="status"></p>
+  <button type="button" id="outfind" hidden></button>
+</dialog>
+
+<dialog id="tuner" aria-labelledby="tunername">
+  <div class="bar"><h2 id="tunername">Tuner</h2><form method="dialog"><button>Done</button></form></div>
+  <p id="note">&nbsp;</p>
+  <div class="cents" aria-hidden="true"><i id="needle"></i></div>
+  <p id="cents">Play one string</p>
+  <button type="button" class="main" id="tuneguitar">Use my guitar</button>
+</dialog>
+
+<dialog id="input" aria-labelledby="inputname">
+  <div class="bar"><h2 id="inputname">Guitar input</h2></div>
+  <p>Wear headphones. A speaker near your guitar can howl.</p>
+  <label for="device">Plugged into</label>
+  <select id="device"></select>
+  <p id="speed" class="fine"></p>
+  <form method="dialog"><button type="button" id="stopguitar">Stop</button><button class="main">Play</button></form>
+</dialog>
+
+<dialog id="livesheet" aria-labelledby="livename">
+  <div class="bar"><h2 id="livename">The box</h2><form method="dialog"><button>Done</button></form></div>
+  <p id="livesay"></p>
+  <p id="livefacts" class="fine"></p>
+</dialog>
+
+<input type="file" id="ampfile" multiple hidden>
+<input type="file" id="irfile" accept=".wav,audio/*" hidden>
+
+<script type="application/json" id="catalog">{{amps.json}}</script>
+<script type="application/json" id="cap-a2">{{a2.nam}}</script>
+<script type="application/json" id="cap-a1">{{a1.nam}}</script>
+<script type="text/plain" id="wasm">{{wasm}}</script>
+<script id="engine">{{engine.js}}</script>
+<script>{{riff.js}}</script>
+<script>{{box.js}}</script>
+<script>{{app.js}}</script>
+</body>
+</html>

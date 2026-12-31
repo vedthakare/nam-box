@@ -1,0 +1,12 @@
+[package]
+name = "rig"
+version = "0.1.0"
+edition = "2021"
+description = "The signal chain: gain stages, amp capture, cabinet and effects, in any order"
+publish = false
+
+[dependencies]
+amp-engine = { path = "../engine" }
+
+[dev-dependencies]
+assert_no_alloc = { version = "1.1", default-features = false } # keep checking in release builds

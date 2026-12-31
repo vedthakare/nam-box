@@ -1,0 +1,25 @@
+[Unit]
+Description=Nam box: plays the guitar and serves the phone app
+After=sound.target network.target bluetooth.service
+
+[Service]
+User=nam-box
+SupplementaryGroups=audio bluetooth
+StateDirectory=nam-box
+# Options go in this file, for example OPTIONS="--block 32 --input 2"
+EnvironmentFile=-/etc/default/nam-box
+# Hold the processor at full speed. Waking it up mid-note causes dropouts.
+ExecStartPre=+/bin/sh -c 'echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null || true'
+ExecStart=/opt/nam-box/nam-host --port 80 --data /var/lib/nam-box --page /opt/nam-box/nam-box.html $OPTIONS
+Restart=always
+RestartSec=1
+# Port 80, going ahead of other programs, and staying in memory, all without being root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

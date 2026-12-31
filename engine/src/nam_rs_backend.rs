@@ -10,6 +10,10 @@ impl NamRsEngine {
     pub fn load(path: &Path) -> Result<Self, Error> {
         Ok(Self(Model::from_nam(&NamModel::from_file(path)?)?))
     }
+
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        Ok(Self(Model::from_nam(&NamModel::from_slice(bytes)?)?))
+    }
 }
 
 impl AmpEngine for NamRsEngine {
@@ -34,5 +38,9 @@ impl AmpEngine for NamRsEngine {
             }
             None => false,
         }
+    }
+
+    fn loudness(&self) -> Option<f32> {
+        self.0.loudness()
     }
 }
