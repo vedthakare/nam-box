@@ -33,6 +33,14 @@ header{display:flex;align-items:center;gap:1rem;padding:.4rem .6rem;flex:none}
 .tabs button{flex:1 0 auto;padding:0 .5rem;color:var(--soft)}
 .tabs button[aria-pressed=true]{background:var(--lift);color:var(--paper);font-weight:700}
 
+/* Which buttons show depends on whether the page or the Raspberry Pi makes the sound. */
+.onbox{display:flex;flex:none}[data-box] .source,html:not([data-box]) .onbox{display:none}
+.onbox button{color:var(--soft)}
+#hush[aria-pressed=true]{background:var(--paper);color:var(--deep);font-weight:700}
+#live::before{content:"";display:inline-block;width:.5em;height:.5em;margin-right:.45rem;border-radius:50%;background:var(--paper)}
+#live.bad{color:var(--warn)}#live.bad::before{background:none;border:2px solid}
+#livefacts{margin-top:.6rem;font-variant-numeric:tabular-nums}
+
 main{position:relative;flex:1;min-height:0}
 #signal{position:absolute;inset:0;width:100%;height:100%}
 #chain{position:absolute;inset:0;display:flex;overflow:auto hidden;scrollbar-width:none;overscroll-behavior:contain}

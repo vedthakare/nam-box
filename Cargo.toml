@@ -1,5 +1,5 @@
 [workspace]
-members = ["engine", "rig", "ui", "ui/wasm"]
+members = ["engine", "rig", "host", "ui", "ui/wasm"]
 default-members = ["engine"]
 resolver = "2"
 

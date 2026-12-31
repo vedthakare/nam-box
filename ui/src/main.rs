@@ -74,6 +74,7 @@ fn build(root: &Path) -> Result<String> {
         ("font", base64(web.join("anybody.woff2"))?),
         ("engine.js", text(web.join("engine.js"))?),
         ("riff.js", text(web.join("riff.js"))?),
+        ("box.js", text(web.join("box.js"))?),
         ("app.js", text(web.join("app.js"))?),
         ("amps.json", text(web.join("amps.json"))?),
         ("a2.nam", text(models.join("A2.nam"))?),

@@ -241,12 +241,21 @@ impl Rig {
     /// Copy the newest sound leaving the stage at `index`, oldest first, keeping every
     /// `step`-th sample. Every stage's copy covers the same moment.
     pub fn tap(&self, index: usize, step: usize, out: &mut [f32]) {
+        self.tap_past(index, 0, step, out);
+    }
+
+    /// Like [`tap`](Self::tap), for the moment `age` samples ago. A live host uses this to
+    /// copy one stage per block and still have every copy cover the same moment. The span
+    /// and the age together must fit in [`TAP`].
+    pub fn tap_past(&self, index: usize, age: usize, step: usize, out: &mut [f32]) {
         let Some(stage) = self.stages.get(index) else {
             return out.fill(0.0);
         };
-        let span = (out.len() * step).min(TAP);
+        let age = age.min(TAP - 1);
+        let span = (out.len() * step).min(TAP - age);
+        let start = self.write + TAP - age - span;
         for (i, sample) in out.iter_mut().enumerate() {
-            *sample = stage.tap[(self.write + TAP - span + (i * step).min(span - 1)) % TAP];
+            *sample = stage.tap[(start + (i * step).min(span - 1)) % TAP];
         }
     }
 

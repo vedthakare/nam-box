@@ -1,8 +1,8 @@
 # nam-box
 
 A self-built guitar amp box that runs [Neural Amp Modeler](https://www.neuralampmodeler.com/)
-captures. So far this repository holds the engine, a command-line tool, and a touchscreen
-amp you can play in a browser. No hardware exists yet.
+captures. So far this repository holds the engine, a command-line tool, a touchscreen amp you
+can play in a browser, and the program that will run the box. No hardware exists yet.
 
 ## Play it
 
@@ -22,6 +22,12 @@ without a gap.
 **Amps** lists 15 ready-made amps and loads your own `.nam` files, which you can also drop on
 the page. **Output** picks the speaker, wired or Bluetooth, where the browser allows it.
 `target/nam-box.html` is the same page as one file, which works without the server.
+
+## Run the box
+
+`host/` is the program for a Raspberry Pi with a USB audio interface. It plays the guitar live
+and serves the page above to your phone, which then controls the box. See
+[host/README.md](host/README.md) for setup. It has not been tried on a real Pi yet.
 
 ## Render a file
 
@@ -43,6 +49,7 @@ output is a 32-bit float WAV. Captures to try are at [TONE3000](https://www.tone
   another backend can replace it.
 - `rig/`: the signal chain: gain stages, amp, cab and effects in any order. No allocation or
   locks while playing, so the Raspberry Pi host can use it as it is.
+- `host/`: the program for the Raspberry Pi: live sound, phone control, Bluetooth and MIDI.
 - `ui/`: the touchscreen page (`ui/web/`), the chain compiled for the browser (`ui/wasm/`),
   and the program that builds and serves them.
 - `reference/`: scripts that build and run the C++
@@ -55,10 +62,12 @@ output is a 32-bit float WAV. Captures to try are at [TONE3000](https://www.tone
 
     cargo test --release --workspace
 
-This checks the engine against audio rendered by the C++ core and needs no C++ compiler.
+This checks the engine against audio rendered by the C++ core and needs no C++ compiler. On
+Linux it needs `libasound2-dev` and `dbus`.
 To check the page in a real browser, with [Playwright](https://playwright.dev) installed:
 
     cargo run -p ui -- --build && node ui/test.js
+    cargo build --release -p host && node host/test.js
 
 ## Limits
 
@@ -66,8 +75,6 @@ To check the page in a real browser, with [Playwright](https://playwright.dev) i
   ConvNet files, and A2 files that mix gating modes inside one layer array, are refused
   with an error. The C++ core runs both.
 - No resampling or stereo. Everything runs at 48 kHz.
-- The page makes its own sound. It cannot yet control a separate box, because the Raspberry
-  Pi host does not exist.
 - A browser adds more delay than the finished box should. The Guitar panel shows how much.
 - Loading a capture while playing can cause a short gap in the browser.
 - Speed has only been measured on a cloud x86-64 machine, not on a Raspberry Pi or a phone.
