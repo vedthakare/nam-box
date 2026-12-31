@@ -15,8 +15,8 @@ Open http://localhost:8080. **Riff** plays a built-in guitar part. **Guitar** pl
 through any audio interface plugged into the computer; use headphones.
 
 The signal runs from guitar to speaker. Pull a stage wider for more gain, tap it for its
-other controls, and tap **+** to add another. The colour shows how hard the sound is being
-squashed. **Clean**, **Rhythm** and **Lead** are three versions of the same rig that switch
+other controls, and use **Add pedal** for another. The colour shows how hard the sound is
+being squashed. **Clean**, **Rhythm** and **Lead** are three versions of the same rig that switch
 without a gap.
 
 **Amps** lists 15 ready-made amps and loads your own `.nam` files, which you can also drop on
@@ -82,7 +82,7 @@ The test models and `example.wav` come from NeuralAmpModelerCore (MIT, see
 
 The ready-made amps listed in `ui/web/amps.json` are not part of this repository. The page
 downloads each one from [NAM_models](https://github.com/pelennor2170/NAM_models) (GPL-3.0),
-captured by the people named beside it.
+captured by the people it names under each list.
 
 The page's typeface is [Anybody](https://github.com/Etcetera-Type-Co/Anybody) (SIL Open Font
 License, see `ui/web/LICENSE-anybody.txt`).

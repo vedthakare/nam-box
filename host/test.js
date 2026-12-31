@@ -75,9 +75,9 @@ const tests = {
     await a.click('#scenes >> text=Rhythm');
     await until(() => b.locator('.stage.off').count(), 0);
     await until(() => value(b, 'drive'), await value(a, 'drive'));
-    await a.getByLabel('Add a stage before Amp').click();
+    await a.click('#add');
     await a.locator('#kinds button', { hasText: 'Echo' }).click();
-    await until(() => kinds(b), 'input gate boost drive echo amp cab room output');
+    await until(() => kinds(b), 'input gate boost drive amp cab echo room output');
     await a.click('#undo');
     await until(() => kinds(b), 'input gate boost drive amp cab room output');
   },
@@ -123,12 +123,21 @@ const tests = {
     await until(async () => /did not load|will not load/.test(await text(a, '#ampsay')), true);
     const model = fs.readFileSync(path.join(MODELS, 'wavenet_a1_standard.nam'));
     await a.route('https://raw.githubusercontent.com/**', route => route.fulfill({ body: model, headers: { 'access-control-allow-origin': '*' } }));
+    await a.click('#amptabs >> text=Clean');
     await a.click('#amplist >> text=Fender Twin Reverb');
     await until(() => text(b, '[data-kind=amp] .col >> nth=0 >> b'), 'Twin');
+    await a.click('#amptabs >> text=Yours');
     await a.getByLabel('Delete lstm').click();
     await until(async () => fs.existsSync(path.join(data, 'captures/lstm.nam')), false);
     await b.click('#amps');
+    await b.click('#amptabs >> text=Yours');
     await until(() => b.locator('#amplist >> text=lstm').count(), 0);
+    // The built-in captures keep their place in the lists.
+    await b.click('#amptabs >> text=Crunch');
+    assert.equal(await b.locator('#amplist .gone').count(), 0);
+    await b.locator('#amplist button b').getByText('Crunch', { exact: true }).click();
+    await until(() => text(a, '[data-kind=amp] .col >> nth=0 >> b'), 'Crunch');
+    assert(await b.locator('#ampsize').isVisible(), 'it offers the light size');
   },
   async 'a cab file loads onto the box'(a, b) {
     const wav = Buffer.alloc(44 + 400);
@@ -138,7 +147,14 @@ const tests = {
     await a.setInputFiles('#irfile', { name: 'my cab.wav', mimeType: 'audio/wav', buffer: wav });
     await until(async () => /my cab.wav is your cab/.test(await text(a, '#hint')), true);
     await col(b, 'cab').click();
-    await b.waitForSelector('text=Use built-in cab');
+    await b.waitForTimeout(400);
+    await b.click('[data-kind=cab] .name');
+    await b.waitForSelector('#cablist [aria-current=true] >> text=my cab.wav');
+    await a.waitForTimeout(400);
+    await col(a, 'cab').click();
+    await b.click('#cablist .gone');
+    await until(() => b.locator('#cablist button').count(), 1);
+    await until(async () => fs.existsSync(path.join(data, 'cabs/my cab.wav.f32')), false);
   },
   async 'saved rigs are shared'(a, b) {
     await a.click('#rigs');

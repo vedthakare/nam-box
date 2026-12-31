@@ -66,7 +66,7 @@ kinds! {
         param("Threshold", -80.0, -20.0, -58.0, "dB"),
         log("Release", 20.0, 800.0, 120.0, "ms"),
     ]
-    Boost "Boost" "More level, same tone, to push whatever comes next" [
+    Boost "Boost" "Pushes whatever comes next" [
         param("Gain", 0.0, 30.0, 10.0, "dB"),
     ]
     Drive "Drive" "Warm overdrive that keeps your picking" [

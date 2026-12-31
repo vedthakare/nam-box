@@ -12,6 +12,13 @@
 <body>
 <header>
   <button id="rigs" class="rig" aria-haspopup="dialog"><span id="rigname"></span></button>
+  <div class="menu">
+    <button id="amps" aria-haspopup="dialog">Amps</button>
+    <button id="add" aria-haspopup="dialog">Add pedal</button>
+    <button id="out" aria-haspopup="dialog">Output</button>
+    <button id="tune" aria-haspopup="dialog">Tune</button>
+    <button id="undo" disabled>Undo</button>
+  </div>
   <div class="source" role="group" aria-label="What to play">
     <button id="riff" aria-pressed="false">Riff</button>
     <button id="guitar" aria-pressed="false">Guitar</button>
@@ -20,12 +27,6 @@
     <button id="hush" aria-pressed="false">Mute</button>
     <button id="live" aria-haspopup="dialog">Live</button>
   </div>
-  <div class="menu">
-    <button id="undo" disabled>Undo</button>
-    <button id="amps" aria-haspopup="dialog">Amps</button>
-    <button id="out" aria-haspopup="dialog">Output</button>
-    <button id="tune" aria-haspopup="dialog">Tune</button>
-  </div>
 </header>
 <main>
   <canvas id="signal" aria-hidden="true"></canvas>
@@ -33,62 +34,66 @@
 </main>
 <footer>
   <p id="hint" role="status"></p>
+  <div id="scenes" class="tabs" role="group" aria-label="Scene"></div>
   <div id="tools"></div>
-  <div id="scenes" role="group" aria-label="Scene"></div>
 </footer>
 
 <dialog id="shelf" aria-labelledby="shelfname">
-  <h2 id="shelfname">Add a stage</h2>
+  <div class="bar"><h2 id="shelfname">Add</h2><form method="dialog"><button>Done</button></form></div>
   <div id="kinds" class="list"></div>
-  <form method="dialog"><button>Close</button></form>
 </dialog>
 
 <dialog id="rigsheet" aria-labelledby="rigsname">
-  <h2 id="rigsname">Rigs</h2>
+  <div class="bar"><h2 id="rigsname">Rigs</h2><form method="dialog"><button>Done</button></form></div>
   <div id="riglist" class="list"></div>
   <form id="saverig"><label for="newname">Save this sound as</label>
     <div class="row"><input id="newname" maxlength="28" autocomplete="off" required><button class="main">Save rig</button></div></form>
-  <form method="dialog"><button>Close</button></form>
 </dialog>
 
 <dialog id="ampsheet" aria-labelledby="ampsname">
-  <h2 id="ampsname">Choose an amp</h2>
-  <button class="main" id="pickamp">Load .nam files</button>
-  <p>You can also drop files anywhere on the page. Free ones are at <a href="https://www.tone3000.com" target="_blank" rel="noopener">tone3000.com</a>.</p>
+  <div class="bar"><h2 id="ampsname">Amps</h2><form method="dialog"><button>Done</button></form></div>
+  <div class="row"><div id="amptabs" class="tabs" role="group" aria-label="Kind of amp"></div>
+    <button class="main" id="pickamp">Load .nam files</button></div>
   <p id="ampsay" role="status"></p>
-  <div id="amplist"></div>
-  <p class="fine">Real amps captured by the <a href="https://github.com/pelennor2170/NAM_models" target="_blank" rel="noopener">NAM community</a>, GPL-3.0. Each downloads once and stays on this device.</p>
-  <form method="dialog"><button>Done</button></form>
+  <div id="amplist" class="list"></div>
+  <button type="button" id="ampsize" hidden></button>
+  <p id="ampnote" class="fine"></p>
+</dialog>
+
+<dialog id="cabsheet" aria-labelledby="cabsname">
+  <div class="bar"><h2 id="cabsname">Cab</h2><form method="dialog"><button>Done</button></form></div>
+  <div id="cablist" class="list"></div>
+  <button type="button" class="main" id="pickcab">Load a .wav cab file</button>
 </dialog>
 
 <dialog id="outsheet" aria-labelledby="outname">
-  <h2 id="outname">Play through</h2>
+  <div class="bar"><h2 id="outname">Play through</h2><form method="dialog"><button>Done</button></form></div>
   <div id="outlist" class="list"></div>
   <p id="outsay" role="status"></p>
-  <form method="dialog"><button type="button" id="outfind" hidden></button><button>Done</button></form>
+  <button type="button" id="outfind" hidden></button>
 </dialog>
 
-<dialog id="tuner" aria-labelledby="note">
-  <h2 id="note">–</h2>
+<dialog id="tuner" aria-labelledby="tunername">
+  <div class="bar"><h2 id="tunername">Tuner</h2><form method="dialog"><button>Done</button></form></div>
+  <p id="note">&nbsp;</p>
   <div class="cents" aria-hidden="true"><i id="needle"></i></div>
   <p id="cents">Play one string</p>
-  <form method="dialog"><button type="button" class="main" id="tuneguitar">Use my guitar</button><button>Done</button></form>
+  <button type="button" class="main" id="tuneguitar">Use my guitar</button>
 </dialog>
 
 <dialog id="input" aria-labelledby="inputname">
-  <h2 id="inputname">Guitar input</h2>
+  <div class="bar"><h2 id="inputname">Guitar input</h2></div>
   <p>Wear headphones. A speaker near your guitar can howl.</p>
   <label for="device">Plugged into</label>
   <select id="device"></select>
-  <p id="speed"></p>
+  <p id="speed" class="fine"></p>
   <form method="dialog"><button type="button" id="stopguitar">Stop</button><button class="main">Play</button></form>
 </dialog>
 
 <dialog id="livesheet" aria-labelledby="livename">
-  <h2 id="livename">The box</h2>
+  <div class="bar"><h2 id="livename">The box</h2><form method="dialog"><button>Done</button></form></div>
   <p id="livesay"></p>
-  <p id="livefacts"></p>
-  <form method="dialog"><button>Done</button></form>
+  <p id="livefacts" class="fine"></p>
 </dialog>
 
 <input type="file" id="ampfile" multiple hidden>
