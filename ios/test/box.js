@@ -4,7 +4,7 @@
 // its length in 2 bytes, because the simulator has no Bluetooth. It plays the USB cable's part as well, by
 // calling the app on port 31417 of this Mac. Muting it the first time, on Wi-Fi and again over the link,
 // makes it vanish for 20 seconds, as if someone pulled the plug. Over the cable
-// only the cable goes, for 30.
+// only the cable goes, for 60.
 //
 //     node ios/test/box.js [port]        (default 8080)
 'use strict';
@@ -93,7 +93,7 @@ function obey(socket, way, { seq, ask }) {
       pulled = true;
       log('Cable out');
       cord?.destroy();
-      return setTimeout(() => { pulled = false; log('Cable in'); }, 30_000);
+      return setTimeout(() => { pulled = false; log('Cable in'); }, 60_000);
     }
     away = true;
     log('Gone');
@@ -106,6 +106,7 @@ server.on('upgrade', (ask, socket) => {
   const key = crypto.createHash('sha1').update(ask.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${key}\r\n\r\n`);
   const way = { '127.0.0.1:31416': 'link', '127.0.0.1:31418': 'cable' }[ask.headers.host] ?? 'wifi';
+  log('Page on', way);
   phones.add(socket);
   socket.on('close', () => phones.delete(socket));
   socket.on('error', () => {});

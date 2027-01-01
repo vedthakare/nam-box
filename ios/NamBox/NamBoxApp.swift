@@ -36,10 +36,10 @@ struct Home: View {
                     AmpScreen(page: .builtIn).ignoresSafeArea(edges: [.bottom, .horizontal])
                 }
             } else {
-                // The page stays put behind the search, so a box that comes back is there at once.
+                // The page stays put behind the search, so a box that comes back is there at once. It
+                // also stays in sight while the way to the box changes, until the next page is in.
                 if let address = finder.latest {
                     AmpScreen(page: .box(address), covered: !here) { loaded = address }
-                        .id(address)
                         .ignoresSafeArea()
                 }
                 if !here {
@@ -88,7 +88,7 @@ struct Home: View {
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
-    private var here: Bool { finder.found != nil && loaded == finder.found }
+    private var here: Bool { finder.found != nil && loaded != nil }
 
     private var aloneBar: some View {
         HStack {

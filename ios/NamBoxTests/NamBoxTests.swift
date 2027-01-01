@@ -106,11 +106,11 @@ final class NamBoxTests: XCTestCase {
         pullTheAmp(90)
         sleep(4)
         onPage("Mute").tap()
-        sleep(14)
-        expect(onPage("Live"), within: 10, "it goes on over Bluetooth")
+        XCTAssert(onPage("Live").waitForNonExistence(timeout: 20), "it notices the cable is out")
+        expect(onPage("Live"), within: 40, "it goes on over Bluetooth")
         pullTheAmp(-60)
-        sleep(30)
-        expect(onPage("Live"), within: 10, "and back on the cable")
+        _ = onPage("Live").waitForNonExistence(timeout: 60) // too short to be sure of seeing it
+        expect(onPage("Live"), within: 40, "and back on the cable")
         pullTheAmp(40)
         photo("11 cable again")
     }

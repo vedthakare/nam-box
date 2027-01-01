@@ -44,11 +44,15 @@ struct AmpScreen: UIViewRepresentable {
 
     func updateUIView(_ view: WKWebView, context: Context) {
         view.accessibilityElementsHidden = covered
+        context.coordinator.ready = ready
+        if context.coordinator.page != page {
+            context.coordinator.page = page
+            context.coordinator.load()
+        }
     }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Keeper) {
         coordinator.view = nil
-        view.navigationDelegate = nil // or this page's end would pass for the next one's arrival
         view.stopLoading()
         view.configuration.userContentController.removeAllScriptMessageHandlers()
         if coordinator.page == .builtIn { view.loadHTMLString("", baseURL: nil) } // stops the sound
@@ -80,8 +84,9 @@ struct AmpScreen: UIViewRepresentable {
     @MainActor
     final class Keeper: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         weak var view: WKWebView?
-        let page: Page
-        private let ready: () -> Void
+        var page: Page
+        var ready: () -> Void
+        private var coming: WKNavigation? // the page asked for last
         private let tap = UIImpactFeedbackGenerator(style: .light)
         private let end = UIImpactFeedbackGenerator(style: .rigid)
         private let notch = UISelectionFeedbackGenerator()
@@ -101,13 +106,13 @@ struct AmpScreen: UIViewRepresentable {
                     guard let page = Self.copy.flatMap({ try? String(contentsOf: $0, encoding: .utf8) }) else { return }
                     let mark = address.way == .bluetooth ? "data-box=\"slow\"" : "data-box"
                     let marked = page.replacingOccurrences(of: "<html lang=\"en\">", with: "<html lang=\"en\" \(mark)>")
-                    view?.loadHTMLString(marked, baseURL: url)
+                    coming = view?.loadHTMLString(marked, baseURL: url)
                     return
                 }
-                view?.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
+                coming = view?.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
             case .builtIn:
                 guard let file = Self.copy else { return }
-                view?.loadFileURL(file, allowingReadAccessTo: file)
+                coming = view?.loadFileURL(file, allowingReadAccessTo: file)
             }
         }
 
@@ -119,14 +124,15 @@ struct AmpScreen: UIViewRepresentable {
         }
 
         func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+            guard navigation === coming else { return }
             ready()
             UIView.animate(withDuration: 0.25) { view.alpha = 1 }
         }
         func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            if (error as? URLError)?.code != .cancelled { tryAgain() }
+            if navigation === coming, (error as? URLError)?.code != .cancelled { tryAgain() }
         }
         func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            if (error as? URLError)?.code != .cancelled { tryAgain() }
+            if navigation === coming, (error as? URLError)?.code != .cancelled { tryAgain() }
         }
         func webViewWebContentProcessDidTerminate(_ view: WKWebView) { load() }
 
