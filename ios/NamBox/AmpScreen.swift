@@ -48,16 +48,23 @@ struct AmpScreen: UIViewRepresentable {
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Keeper) {
         coordinator.view = nil
+        view.navigationDelegate = nil // or this page's end would pass for the next one's arrival
         view.stopLoading()
         view.configuration.userContentController.removeAllScriptMessageHandlers()
-        view.loadHTMLString("", baseURL: nil) // stops any sound
+        if coordinator.page == .builtIn { view.loadHTMLString("", baseURL: nil) } // stops the sound
     }
 
-    /// Tells the app about taps, and about each twentieth of the way while a stage is pulled.
+    /// Tells the app about taps, links that offer a file, and each twentieth of the way while a stage is pulled.
     private static let touches = """
     (() => {
       const tell = what => webkit.messageHandlers.feel.postMessage(what);
       addEventListener('click', e => { if (e.target.closest?.('button')) tell('tap'); }, true);
+      addEventListener('click', e => {
+        const link = e.target.closest?.('a[download]');
+        if (!link) return;
+        e.preventDefault();
+        tell({ link: link.href, name: link.download });
+      }, true);
       let last = null;
       addEventListener('pointermove', () => {
         const col = document.querySelector('.col.pulled');
@@ -71,10 +78,9 @@ struct AmpScreen: UIViewRepresentable {
     """
 
     @MainActor
-    final class Keeper: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
+    final class Keeper: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         weak var view: WKWebView?
-        private var files: [WKDownload: URL] = [:]
-        private let page: Page
+        let page: Page
         private let ready: () -> Void
         private let tap = UIImpactFeedbackGenerator(style: .light)
         private let end = UIImpactFeedbackGenerator(style: .rigid)
@@ -117,8 +123,7 @@ struct AmpScreen: UIViewRepresentable {
             UIView.animate(withDuration: 0.25) { view.alpha = 1 }
         }
         func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            // A link that turns out to be a file ends this way too (102, "frame load interrupted").
-            if (error as? URLError)?.code != .cancelled, (error as NSError).code != 102 { tryAgain() }
+            if (error as? URLError)?.code != .cancelled { tryAgain() }
         }
         func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             if (error as? URLError)?.code != .cancelled { tryAgain() }
@@ -127,43 +132,34 @@ struct AmpScreen: UIViewRepresentable {
 
         // MARK: Files that leave the page
 
-        func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-            action.shouldPerformDownload ? .download : .allow
+        /// Fetch what a link offers as a file, then ask where it should go.
+        private func save(_ link: String, as name: String) {
+            // Only from the box that this page belongs to.
+            guard case .box(let box) = page, let url = URL(string: link), url.host() == box.host, url.port ?? 80 == Int(box.port) else { return }
+            Task {
+                do {
+                    let (data, answer) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 120)) // Bluetooth is slow
+                    guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let file = folder.appending(path: name.replacingOccurrences(of: "/", with: "-"))
+                    try data.write(to: file)
+                    share(file) { try? FileManager.default.removeItem(at: folder) }
+                } catch {
+                    let note = UIAlertController(title: "The file did not arrive", message: "Check that the box is on, then try again.", preferredStyle: .alert)
+                    note.addAction(UIAlertAction(title: "OK", style: .default))
+                    show(note)
+                }
+            }
         }
-        func webView(_ view: WKWebView, decidePolicyFor answer: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-            let how = (answer.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
-            return how.lowercased().hasPrefix("attachment") ? .download : .allow
-        }
-        func webView(_ view: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
-        func webView(_ view: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
-
-        func download(_ download: WKDownload, decideDestinationUsing answer: URLResponse, suggestedFilename name: String) async -> URL? {
-            if let code = (answer as? HTTPURLResponse)?.statusCode, code != 200 { return nil }
-            let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            // The box sends no name of its own. If the link's did not come through, the address has it.
-            let key = answer.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: true) }?.queryItems?.first { $0.name == "key" }?.value
-            let known = key.flatMap { $0.hasPrefix("file:") ? String($0.dropFirst(5)) : nil }
-            let best = name.lowercased().hasSuffix(".nam") ? name : known ?? name
-            let file = folder.appending(path: best.replacingOccurrences(of: "/", with: "-"))
-            files[download] = file
-            return file
-        }
-        func downloadDidFinish(_ download: WKDownload) {
-            guard let file = files.removeValue(forKey: download) else { return }
+        private func share(_ file: URL, done: @escaping () -> Void) {
             let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+            sheet.completionWithItemsHandler = { _, _, _, _ in done() }
             if let view {
                 sheet.popoverPresentationController?.sourceView = view
                 sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
             }
             show(sheet)
-        }
-        func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-            if let file = files.removeValue(forKey: download) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-            let note = UIAlertController(title: "The file did not arrive", message: "Check that the box is on, then try again.", preferredStyle: .alert)
-            note.addAction(UIAlertAction(title: "OK", style: .default))
-            show(note)
         }
         private func show(_ thing: UIViewController) {
             var top = view?.window?.rootViewController
@@ -183,6 +179,7 @@ struct AmpScreen: UIViewRepresentable {
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if let file = message.body as? [String: String], let link = file["link"], let name = file["name"] { return save(link, as: name) }
             switch message.body as? String {
             case "tap": tap.impactOccurred()
             case "end": end.impactOccurred()

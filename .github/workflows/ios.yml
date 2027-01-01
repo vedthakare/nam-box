@@ -40,7 +40,11 @@ jobs:
       - name: Drive the app
         run: |
           set -o pipefail
+          # Where the app is stuck, should it ever be.
+          (while sleep 45; do sample NamBox 1 -file "stuck-$(date +%H%M%S).txt" >/dev/null 2>&1; done) &
+          trap "kill $!" EXIT
           xcodebuild test -project ios/NamBox.xcodeproj -scheme NamBox -resultBundlePath result.xcresult \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 \
             -destination 'platform=iOS Simulator,name=${{ matrix.phone }}' 2>&1 | grep -vE '^    (cd|export|/)' | grep -vE 'Checking|Capturing element' | tail -400
       - name: What was done reached the box
         run: |
@@ -57,6 +61,7 @@ jobs:
         if: always()
         run: |
           cat box.log
+          for stuck in $(ls -t stuck-*.txt | head -30); do echo "STUCK $stuck"; grep -A45 'com.apple.main-thread' "$stuck" | cut -c1-150; done || true
           xcrun xcresulttool export attachments --path result.xcresult --output-path photos || true
           # Small copies in the log too, for whoever can read that but not the files.
           cd photos && for photo in *.png; do
