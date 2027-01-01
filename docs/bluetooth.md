@@ -52,6 +52,14 @@ Examples, for stream `0x01020304`:
 | End | `04 03 02 01 02` |
 | Received 2,048 bytes | `00 00 00 00 03 00 08 00 00` |
 
+## The same over a cable
+
+With an iPhone on a USB cable, the box calls the app, on port 31417 of `127.0.0.1` inside the phone,
+through Linux's `usbmuxd`. It tries every second, so the app only has to listen while it is on the
+screen. Each packet comes after its length, as 2 bytes, and is at most 2,048 bytes long. All else
+is the same, and a new connection starts afresh like a new subscription. Nobody has to pair: a cable
+in the box is permission enough. The page is quick enough here for plain `data-box`.
+
 ## The page
 
 Load the built-in page as if it came from the app's own port, for example with

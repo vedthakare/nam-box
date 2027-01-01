@@ -43,6 +43,28 @@ goes through the phone.
 speaker at the same time. The tests stand in for Linux's Bluetooth service.
 [docs/bluetooth.md](../docs/bluetooth.md) describes what is sent.
 
+## An iPhone on a cable
+
+Use a USB cable that carries data, from one of the Pi's **USB-A** ports to the iPhone's USB-C port,
+and open the app. It needs no pairing, Wi-Fi, hotspot or signal. The first time, unlock the iPhone
+and agree if it asks about the accessory or about trusting this computer. The Pi's own USB-C port is
+only for its power here, so a cable from there to the phone does not work.
+
+The phone charges while it is connected. A Pi 5 gives all its USB ports together 1.6 A from a 5 V,
+5 A supply, such as Raspberry Pi's 27 W one, but only 0.6 A from most others and most power banks.
+That may be too little for a phone and an audio interface at once, and then the sound can stop.
+With a small supply, connect the phone only to move files.
+
+Linux can also use an iPhone as a network card. `install.sh` turns that off, because it can keep the
+app from being reached, so the Pi cannot use the phone's hotspot over the cable.
+
+**This has not been tried with a real iPhone or Pi.**
+
+## Amp files
+
+Under **Amps > Yours**, load `.nam` files from the phone, or tap **Copy** to save one from the box to
+the phone. Both work over the cable, Bluetooth and Wi-Fi. The cable and Wi-Fi are the quickest.
+
 ## Its own Wi-Fi
 
 This is the other way in, for phones without the app and for loading many files.
@@ -119,7 +141,8 @@ the value. To make fast turns go further, the board can send more clicks than we
 - `control.rs` holds the settings. Phones and knobs change them there, and every phone is told.
 - `server.rs` serves the page and one WebSocket for each phone. `ui/web/box.js` is the other end.
 - `wifi.sh` makes the box's network. `install.sh` puts it on the Pi as `nam-box-wifi`.
-- `phones.rs` carries phones over Bluetooth to that same server.
+- `phones.rs` carries phones over Bluetooth to that same server, and `cable.rs` iPhones on a cable.
+  `streams.rs` is what they share.
 - `bluetooth.rs` pairs speakers through BlueZ. BlueALSA then makes the speaker a sound card.
 
 ## Try it without a Pi

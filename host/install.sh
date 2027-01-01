@@ -18,7 +18,7 @@ raspi-config nonint get_wifi_country >/dev/null || {
 sudo apt-get update
 sudo apt-get install -y build-essential pkg-config libasound2-dev \
     bluez bluez-alsa-utils libasound2-plugin-bluez \
-    network-manager dnsmasq-base nftables qrencode curl jq
+    network-manager dnsmasq-base nftables qrencode curl jq usbmuxd
 rustup target add wasm32-unknown-unknown
 cargo run -p ui -- --build
 cargo build --release -p host
@@ -42,6 +42,9 @@ sudo install host/wifi.sh /usr/local/bin/nam-box-wifi
 sudo install -m 644 -t /etc/systemd/system host/nam-box.service
 # Ask the box, rather than refuse, when a phone that was removed wants to pair again.
 sudo sed -i 's/^#* *JustWorksRepairing *=.*/JustWorksRepairing = confirm/' /etc/bluetooth/main.conf
+# Talk to the app on an iPhone on a cable, instead of using the phone as a network card.
+echo "blacklist ipheth" | sudo tee /etc/modprobe.d/nam-box.conf >/dev/null
+sudo modprobe -r ipheth || true
 sudo rfkill unblock bluetooth || true
 sudo systemctl restart bluetooth
 sudo systemctl daemon-reload

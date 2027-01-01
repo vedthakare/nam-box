@@ -52,7 +52,10 @@ pub fn routes(app: App) -> Router {
         .route("/live", get(live))
         .route("/amps/{file}", get(amp).post(keep_amp))
         .route("/phones/add", post(add_phone))
-        .route("/captures", post(add_capture).delete(delete_capture))
+        .route(
+            "/captures",
+            get(copy_capture).post(add_capture).delete(delete_capture),
+        )
         .route("/cabs", post(add_cab).delete(delete_cab))
         .route("/outputs", get(outputs))
         .route("/outputs/{action}", post(output))
@@ -135,6 +138,19 @@ async fn aside(work: impl FnOnce() -> Result<(), String> + Send + 'static) -> An
 
 async fn add_capture(State(app): State<App>, Query(q): Query<Key>, body: Bytes) -> Answer {
     aside(move || app.control.add(Shelf::Captures, &q.key, &body)).await
+}
+
+/// A capture to keep elsewhere. Browsers save it rather than show it.
+async fn copy_capture(State(app): State<App>, Query(q): Query<Key>) -> Response {
+    let read = move || app.control.copy(Shelf::Captures, &q.key);
+    match tokio::task::spawn_blocking(read).await {
+        Ok(Ok(bytes)) => {
+            let save = (header::CONTENT_DISPOSITION, "attachment");
+            let kind = (header::CONTENT_TYPE, "application/octet-stream");
+            ([save, kind], bytes).into_response()
+        }
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn delete_capture(State(app): State<App>, Query(q): Query<Key>) -> Answer {
