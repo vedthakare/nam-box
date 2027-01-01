@@ -18,6 +18,7 @@ const still = new RigEngine(wasm, RATE); // works out the picture while nothing 
 const KINDS = JSON.parse(new TextDecoder().decode(still.describe()));
 const kindOf = key => KINDS.find(k => k.key === key);
 const onBox = 'box' in document.documentElement.dataset; // the Raspberry Pi makes the sound, not this page
+const slow = document.documentElement.dataset.box === 'slow'; // over Bluetooth, from the phone app
 const place = onBox ? 'on the box' : 'on this device';
 const encode = id => new TextEncoder().encode($(id).textContent).buffer;
 
@@ -364,10 +365,15 @@ function drawTools() {
 
 /* ---- Sheets ---- */
 
-function choice(name, about, act, { current = false, gone } = {}) {
+function choice(name, about, act, { current = false, copy, gone } = {}) {
   const pick = make('button', { onclick: act }, make('b', { textContent: name }), make('small', { textContent: about }));
   pick.setAttribute('aria-current', current);
   const row = make('div', {}, pick);
+  if (copy) {
+    const out = make('a', { className: 'copy', textContent: 'Copy', ...copy });
+    out.setAttribute('aria-label', `Copy ${name} to this device`);
+    row.append(out);
+  }
   if (gone) {
     const bin = make('button', { className: 'gone', textContent: 'Delete', onclick: gone });
     bin.setAttribute('aria-label', `Delete ${name}`);
@@ -463,12 +469,19 @@ async function ampBytes(key) {
   return null;
 }
 async function pickCatalog(amp) {
-  const key = `amp:${amp.key}`;
+  const key = `amp:${amp.key}`, about = `${amp.about}. Captured by ${amp.by}`;
+  // The box has its own copies, so nothing needs to pass through the phone.
+  if (box && !captures[key]) {
+    wanted = key;
+    ampSay(`Loading ${amp.name}\u2026`);
+    if (!await box.ask('POST', `amps/${amp.key}.json`)) captures[key] ??= { name: amp.name, about, sizes: false, mine: true };
+    if (wanted !== key) return openAmps(false);
+  }
   if (!captures[key]) {
     wanted = key;
     ampSay(`Downloading ${amp.name}\u2026`);
     const data = await ampBytes(key);
-    const failed = !data ? 'check your internet connection and try again.' : captures[key] ? null : await takeAmp(key, { name: amp.name, about: `${amp.about}. Captured by ${amp.by}`, data });
+    const failed = !data ? 'check your internet connection and try again.' : captures[key] ? null : await takeAmp(key, { name: amp.name, about, data });
     if (failed) { if (wanted === key) ampSay(`${amp.name} did not load: ${failed}`); return; }
     if (wanted !== key) return openAmps(false);
   }
@@ -486,14 +499,19 @@ function openAmps(show = true) {
   if (show && !$('ampsheet').open) { ampSay(''); group = groupOf(rig.amp); $('ampsheet').showModal(); }
   [...$('amptabs').children].forEach(b => b.setAttribute('aria-pressed', b.textContent === group));
   const inUse = key => ({ current: key === rig.amp && !!find(AMP) });
-  const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(false); }, { ...inUse(key), gone: c.mine && (() => {
-    delete captures[key];
-    if (rig.amp === key) { rig.amp = 'a2'; draw(); commit(); }
-    if (box) box.ask('DELETE', `/captures?key=${encodeURIComponent(key)}`); else store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
-    history = history.filter(h => JSON.parse(h).amp !== key);
-    $('undo').disabled = !history.length;
-    openAmps(false);
-  }) });
+  const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(false); }, {
+    ...inUse(key),
+    // The phone may want back what it or another one put on the box.
+    copy: box && c.mine && key.startsWith('file:') && { href: `captures?key=${encodeURIComponent(key)}`, download: `${key.slice(5).replace(/\.(nam|json)$/i, '')}.nam` },
+    gone: c.mine && (() => {
+      delete captures[key];
+      if (rig.amp === key) { rig.amp = 'a2'; draw(); commit(); }
+      if (box) box.ask('DELETE', `/captures?key=${encodeURIComponent(key)}`); else store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
+      history = history.filter(h => JSON.parse(h).amp !== key);
+      $('undo').disabled = !history.length;
+      openAmps(false);
+    }),
+  });
   $('ampsize').hidden = !find(AMP) || groupOf(rig.amp) !== group || !hasSizes(rig.amp);
   $('ampsize').textContent = `Use the ${rig.light ? 'full' : 'light'} version of ${captures[rig.amp].name}`;
   if (group === 'Yours') {
@@ -812,7 +830,7 @@ function pitch(x, rate) {
 }
 let tuned = 0;
 function drawTuner(now) {
-  if (now - tuned < 70 || !seen) return;
+  if (now - tuned < 70 || !seen || seen.lined) return;
   tuned = now;
   const hz = playing() ? pitch(seen.data.subarray(0, WATCH), RATE / STEP) : 0;
   if (!hz) return;
@@ -846,9 +864,22 @@ const eased = new Map(); // what each control looks like now, on its way to its 
 const pen = $('signal').getContext('2d');
 let hotNow = [], clipped = 0;
 
+/** Over Bluetooth, ask for only the stretch of each stage that will be drawn, or for what the tuner needs. */
+let strip = null; // where each control was last drawn
+function sketch() {
+  if ($('tuner').open || !strip) return { step: 1, shown: null, parts: [[0, 0, WATCH]] };
+  const { cols, shown, blend } = strip, start = cols[0].from, end = cols.at(-1).from + cols.at(-1).size, parts = [];
+  const at = x => clamp((x - start) / (end - start), 0, 1) * (shown - 2);
+  for (const c of cols) {
+    const from = Math.floor(at(c.from - blend)), to = Math.ceil(at(c.from + c.size + blend)) + 2, last = parts.at(-1);
+    if (last?.[0] === c.i) last[2] = to; else parts.push([c.i, from, to]);
+  }
+  return { step: 2, shown, parts };
+}
+
 function paint(now) {
   requestAnimationFrame(paint);
-  if (box) box.look(); else if (stillDue) takeStill();
+  if (box) box.look(slow ? sketch() : undefined); else if (stillDue) takeStill();
   if ($('tuner').open) drawTuner(now);
   const canvas = $('signal'), wide = canvas.clientWidth, tall = canvas.clientHeight, sharp = Math.min(2, devicePixelRatio);
   if (!wide || !seen) return;
@@ -924,12 +955,13 @@ function paint(now) {
   // One stretch of sound across the whole screen, each part as it leaves that stage.
   const data = seen.data, shown = Math.min(1800, Math.round(length * 1.2)), slack = WATCH - shown;
   let first = 0, tallest = -1;
-  for (let i = 1; i < slack; i++) if (data[i - 1] <= 0 && data[i] > 0) {
+  if (!seen.lined) for (let i = 1; i < slack; i++) if (data[i - 1] <= 0 && data[i] > 0) {
     let crest = 0;
     for (let j = i; j < i + 60; j++) crest = Math.max(crest, data[j]);
     if (crest > tallest * 1.02) { tallest = crest; first = i; }
   }
   const start = cols[0].from, end = cols.at(-1).from + cols.at(-1).size, blend = 14;
+  strip = { cols, shown, blend };
   const read = (i, at) => {
     const base = Math.min(i, count - 1) * WATCH, whole = Math.floor(at), part = at - whole;
     return data[base + whole] * (1 - part) + data[base + Math.min(whole + 1, WATCH - 1)] * part;
@@ -955,7 +987,7 @@ function paint(now) {
   pen.stroke();
 
   if (source === 'guitar' && now - clipped > 4000) {
-    let peak = 0;
+    let peak = seen.peak ?? 0;
     for (let i = 0; i < WATCH; i++) peak = Math.max(peak, Math.abs(data[i]));
     if (peak > 0.98 * 10 ** (rig.stages[0].p[0] / 20)) { clipped = now; say('Your guitar is too loud for the input. Turn down the interface.', true); }
   }
@@ -1034,7 +1066,11 @@ function startBox() {
     $('hush').setAttribute('aria-pressed', hushed);
     mute(muted);
   };
-  $('live').onclick = () => $('livesheet').showModal();
+  $('live').onclick = () => { $('livenote').textContent = ''; $('livesheet').showModal(); };
+  $('addphone').onclick = async () => {
+    const failed = await box.ask('POST', 'phones/add');
+    $('livenote').textContent = failed ? `That did not work: ${failed}` : 'For two minutes, another phone can pair. Open the app on it close to the box.';
+  };
   lost(true);
   say('Connecting to the box\u2026');
   requestAnimationFrame(paint);

@@ -66,15 +66,20 @@ class BoxLink {
     this.known = next;
   }
 
-  /** Ask for the next picture. Harmless to call often: one is on its way at a time. */
-  look() {
+  /**
+   * Ask for the next picture. Harmless to call often: one is on its way at a time. Given a
+   * `sketch`, ask for only those parts of it, which is far less to send.
+   */
+  look(sketch) {
     if (this.asked || this.socket.readyState !== WebSocket.OPEN) return;
     this.asked = true;
-    this.send('picture');
+    this.sketch = sketch;
+    this.send(sketch ? { sketch } : 'picture');
   }
   /** Unpack a picture into what `RigEngine.watch` gives. */
   see(buffer) {
     this.asked = false;
+    if (this.sketch) return this.picture(this.fill(buffer, this.sketch));
     const view = new DataView(buffer), stages = view.getUint32(0, true), data = new Float32Array(stages * (WATCH + 1));
     const points = new Int16Array(buffer, 4 + stages * 8);
     for (let i = 0; i < stages; i++) {
@@ -83,6 +88,24 @@ class BoxLink {
       for (let k = i * WATCH; k < (i + 1) * WATCH; k++) data[k] = points[k] * scale;
     }
     this.picture({ stages, data });
+  }
+
+  /** Unpack a sketch into the same, leaving out what was not asked for. */
+  fill(buffer, { step, shown, parts }) {
+    const view = new DataView(buffer), stages = view.getUint32(0, true), data = new Float32Array(stages * (WATCH + 1));
+    for (let i = 0; i < stages; i++) data[stages * WATCH + i] = view.getFloat32(4 + i * 4, true);
+    let at = 4 + stages * 4;
+    const peak = view.getFloat32(at, true);
+    at += 4;
+    for (const [stage, from, to] of parts) {
+      const scale = view.getFloat32(at, true) / 127;
+      at += 4;
+      for (let k = from; k < to; k += step, at++) {
+        const here = view.getInt8(at) * scale, next = k + step < to ? view.getInt8(at + 1) * scale : here;
+        for (let j = 0; j < step && k + j < WATCH; j++) data[stage * WATCH + k + j] = here + (next - here) * j / step;
+      }
+    }
+    return { stages, data, peak, lined: shown !== null };
   }
 
   /** Send a file to the box, or ask it to do something. Returns why it could not, or nothing. */

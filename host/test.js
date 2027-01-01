@@ -18,7 +18,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nam-box-'));
 let program;
 async function start() {
   program = spawn(path.join(ROOT, 'target/release/nam-host'), ['--port', PORT, '--data', data,
-    '--page', path.join(ROOT, 'target/nam-box.html'), '--pretend', path.join(ROOT, 'engine/tests/fixtures/audio/example.wav')],
+    '--page', path.join(ROOT, 'target/nam-box.html'), '--amps', path.join(data, 'ready'), '--pretend', path.join(ROOT, 'engine/tests/fixtures/audio/example.wav')],
   { stdio: ['ignore', 'ignore', 'inherit'] });
   for (let i = 0; i < 100; i++) {
     try { await fetch(URL); return; } catch { await new Promise(done => setTimeout(done, 50)); }
@@ -60,8 +60,7 @@ const tests = {
     // The picture moves because sound is playing.
     const shot = () => a.evaluate(() => document.getElementById('signal').toDataURL());
     const before = await shot();
-    await a.waitForTimeout(400);
-    assert.notEqual(await shot(), before);
+    await until(async () => await shot() !== before, true, 'the picture moves');
     assert(!await a.locator('#riff').isVisible());
   },
   async 'both phones follow every change'(a, b) {
@@ -127,6 +126,9 @@ const tests = {
     await a.click('#amplist >> text=Fender Twin Reverb');
     await until(() => text(b, '[data-kind=amp] .col >> nth=0 >> b'), 'Twin');
     await a.click('#amptabs >> text=Yours');
+    const [copy] = await Promise.all([a.waitForEvent('download'), a.getByLabel('Copy lstm to this device').click()]);
+    assert.equal(copy.suggestedFilename(), 'lstm.nam');
+    assert.deepEqual(fs.readFileSync(await copy.path()), fs.readFileSync(path.join(MODELS, 'lstm.nam')));
     await a.getByLabel('Delete lstm').click();
     await until(async () => fs.existsSync(path.join(data, 'captures/lstm.nam')), false);
     await b.click('#amps');
@@ -138,6 +140,64 @@ const tests = {
     await b.locator('#amplist button b').getByText('Crunch', { exact: true }).click();
     await until(() => text(a, '[data-kind=amp] .col >> nth=0 >> b'), 'Crunch');
     assert(await b.locator('#ampsize').isVisible(), 'it offers the light size');
+  },
+  async 'ready-made amps come from the box when there is no internet'(a, b) {
+    await a.context().route(url => url.host !== `localhost:${PORT}`, route => route.abort());
+    await a.click('#amps');
+    await a.click('#amptabs >> text=Crunch');
+    await a.click('#amplist >> text=Vox AC15');
+    await until(() => text(b, '[data-kind=amp] .col >> nth=0 >> b'), 'AC15');
+    for (const [file, status] of [['ac15.json', 200], ['twin.json', 404], ['ac15', 404], ['..%2Fnow.json', 404]]) {
+      assert.equal((await fetch(`${URL}/amps/${file}`)).status, status, file);
+    }
+  },
+  async 'over Bluetooth the page asks for little and still shows everything'(a, b) {
+    const page = (await (await fetch(URL)).text()).replace('data-box>', 'data-box="slow">');
+    await a.route(`${URL}/`, route => route.fulfill({ body: page, contentType: 'text/html' }));
+    const sizes = [], sent = [];
+    a.on('websocket', socket => socket.on('framereceived', ({ payload }) => { if (typeof payload !== 'string') sizes.push(payload.length); }));
+    a.on('request', request => { if (/amps|captures/.test(request.url())) sent.push(`${request.method()} ${new global.URL(request.url()).pathname}`); });
+    await a.goto(URL);
+    await a.waitForSelector('.stage');
+    await until(async () => sizes.length > 30, true, 'pictures arrive');
+    const small = sizes.slice(5, 30);
+    assert(Math.max(...small) < 1500, `pictures of ${small}`);
+    // The same sound looks the same as on a fast connection: dark along the pipe, on every stage.
+    const drawn = phone => phone.evaluate(() => {
+      const c = document.getElementById('signal'), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      const rows = new Set();
+      let missing = 0;
+      for (let x = Math.floor(c.width * 0.1); x < c.width * 0.9; x++) {
+        let dark = false;
+        for (let y = 0; y < c.height; y++) {
+          const at = (y * c.width + x) * 4;
+          if (data[at + 3] > 200 && data[at] < 60 && data[at + 1] < 40) { dark = true; rows.add(y); }
+        }
+        if (!dark) missing++;
+      }
+      return { missing, tall: rows.size };
+    });
+    // The recording has quiet moments, so wait for it to be loud.
+    await until(async () => (await drawn(a)).tall > 10, true, 'the sound moves');
+    const [slow, fast] = [await drawn(a), await drawn(b)];
+    assert(slow.missing <= fast.missing + 5, JSON.stringify({ slow, fast }));
+    await a.click('#amps');
+    await a.click('#amptabs >> text=Clean');
+    await a.click('#amplist >> text=JCM2000');
+    await until(() => text(b, '[data-kind=amp] .col >> nth=0 >> b'), 'JCM clean');
+    assert.deepEqual(sent, ['POST /amps/jcm2000-clean.json']);
+    await a.click('#ampsheet >> text=Done');
+    await a.click('header >> text=Tune');
+    await until(async () => /^[A-G]/.test(await text(a, '#note')), true, 'the tuner hears a note');
+    await a.click('#tuner >> text=Done');
+    await a.click('#live');
+    await a.click('#addphone');
+    await until(async () => /two minutes/.test(await text(a, '#livenote')), true);
+  },
+  async 'the phone app can tell that this is the box'() {
+    const hello = await (await fetch(`${URL}/hello`)).json();
+    assert.equal(hello.box, 'nam-box');
+    assert.equal(hello.version, 1);
   },
   async 'a cab file loads onto the box'(a, b) {
     const wav = Buffer.alloc(44 + 400);
@@ -184,8 +244,11 @@ const tests = {
 };
 
 (async () => {
+  fs.mkdirSync(path.join(data, 'ready'));
+  fs.copyFileSync(path.join(MODELS, 'A2.nam'), path.join(data, 'ready/ac15.json'));
+  fs.copyFileSync(path.join(MODELS, 'wavenet_a1_standard.nam'), path.join(data, 'ready/jcm2000-clean.json'));
   await start();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'] }); // one test swaps the page
   let failed = 0;
   for (const [name, test] of Object.entries(tests).filter(([name]) => name.includes(process.argv[2] ?? ''))) {
     const errors = [], phones = [];

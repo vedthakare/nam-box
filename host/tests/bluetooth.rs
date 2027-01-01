@@ -2,26 +2,19 @@
 //! The speaker's sound card is ALSA's file plugin. Needs `dbus-daemon`.
 #![cfg(target_os = "linux")]
 
+mod shared;
+
 use serde_json::Value;
-use std::io::{BufRead, BufReader, Read, Write};
+use shared::{ask, Running};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use zbus::fdo::ObjectManager;
 use zbus::zvariant::{ObjectPath, OwnedValue};
 
 const DEVICE: &str = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF";
-
-/// Ends a program when the test does.
-struct Running(Child);
-impl Drop for Running {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 
 #[derive(Default)]
 struct Speaker {
@@ -97,21 +90,6 @@ impl Agents {
     }
 }
 
-fn ask(port: u16, method: &str, path: &str, extra: &str, body: &str) -> (u16, String) {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    let length = body.len();
-    write!(
-        stream,
-        "{method} {path} HTTP/1.1\r\nHost: box\r\n{extra}Content-Length: {length}\r\nConnection: close\r\n\r\n{body}"
-    )
-    .unwrap();
-    let mut answer = String::new();
-    stream.read_to_string(&mut answer).unwrap();
-    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
-    let status = head.split(' ').nth(1).unwrap().parse().unwrap();
-    (status, body.into())
-}
-
 fn outputs(port: u16) -> Value {
     let (_, list) = ask(port, "GET", "/outputs", "", "");
     serde_json::from_str(&list).unwrap()
@@ -134,30 +112,10 @@ async fn a_speaker_is_found_paired_and_played_through() {
     .unwrap();
     std::fs::write(folder.join("page.html"), "<html lang=\"en\">a page").unwrap();
 
-    let config = folder.join("bus.conf");
-    std::fs::write(
-        &config,
-        format!(
-            "<busconfig><listen>unix:path={}</listen><auth>EXTERNAL</auth><policy context=\"default\">\
-             <allow send_destination=\"*\" eavesdrop=\"true\"/><allow eavesdrop=\"true\"/><allow own=\"*\"/>\
-             </policy></busconfig>",
-            folder.join("bus").display()
-        ),
-    )
-    .unwrap();
-    let mut daemon = Command::new("dbus-daemon")
-        .args(["--nofork", "--print-address=1", "--config-file"])
-        .arg(&config)
-        .stdout(Stdio::piped())
-        .spawn()
-        .expect("this test needs dbus-daemon");
-    let mut bus = String::new();
-    let mut said = BufReader::new(daemon.stdout.take().unwrap());
-    said.read_line(&mut bus).unwrap();
-    let _daemon = Running(daemon);
+    let (_daemon, bus) = shared::bus(&folder);
 
     let ability = Arc::new(Mutex::new(None));
-    let bluez = zbus::connection::Builder::address(bus.trim())
+    let bluez = zbus::connection::Builder::address(bus.as_str())
         .unwrap()
         .build()
         .await
@@ -183,7 +141,7 @@ async fn a_speaker_is_found_paired_and_played_through() {
             .arg(folder.join("page.html"))
             .arg("--data")
             .arg(folder.join("data"))
-            .env("DBUS_SYSTEM_BUS_ADDRESS", bus.trim())
+            .env("DBUS_SYSTEM_BUS_ADDRESS", bus.as_str())
             .env("ALSA_CONFIG_PATH", folder.join("asound.conf"))
             .spawn()
             .unwrap();
