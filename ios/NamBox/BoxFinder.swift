@@ -6,8 +6,9 @@ import Observation
 struct Address: Hashable {
     var host: String
     var port: UInt16 = 80
-    /// Whether this is the phone's own end of the tunnel, with a page of its own to load there.
-    var bluetooth = false
+    enum Way { case wifi, bluetooth, cable }
+    /// Without Wi-Fi this is the phone's own end of a tunnel, with a page of its own to load there.
+    var way = Way.wifi
 
     init(_ text: String) {
         let parts = text.split(separator: ":", maxSplits: 1)
@@ -28,8 +29,9 @@ final class BoxFinder {
     private(set) var found: Address? { didSet { latest = found ?? latest } }
     /// Where the box was last seen.
     private(set) var latest: Address?
-    /// How it stands with Bluetooth.
+    /// How it stands with Bluetooth, and with the cable.
     private(set) var line = LineState.off
+    private var plugged = LineState.off
     private(set) var outdated: Outdated?
     /// Whether a box was ever paired, so that the app may look for it by itself.
     private(set) var paired = UserDefaults.standard.bool(forKey: "paired") {
@@ -47,25 +49,28 @@ final class BoxFinder {
     /// `-box host:port` looks there instead, for trying it in the simulator.
     private let places: [Address] = UserDefaults.standard.string(forKey: "box").map { [Address($0)] }
         ?? [Address("10.42.0.1"), Address("nam-box.local")]
-    private let tunnel = Tunnel()
-    private let way: Line
-    private var port: UInt16?
-    private var trying = false // whether `way` is at work
+    private let airTunnel = Tunnel(port: 31416), cableTunnel = Tunnel(port: 31418)
+    private let air: Line, plug: Line
+    private var airPort: UInt16?, cablePort: UInt16?
+    private var trying = false // whether `air` is at work
 
     init() {
-        var way: Line = Radio(tunnel)
+        var air: Line = Radio(airTunnel), plug = Plug(cableTunnel)
         #if DEBUG
-        if let place = UserDefaults.standard.string(forKey: "link") { way = Cable(tunnel, to: Address(place)) }
+        if let place = UserDefaults.standard.string(forKey: "link") { air = Stand(airTunnel, to: Address(place)) }
+        // Another port is one where the stand-in box does not look.
+        if let port = UserDefaults.standard.string(forKey: "plug").flatMap({ NWEndpoint.Port($0) }) { plug = Plug(cableTunnel, port: port) }
         #endif
-        self.way = way
-        way.tell = { [weak self] state in Task { @MainActor in self?.hear(state) } }
+        (self.air, self.plug) = (air, plug)
+        air.tell = { [weak self] state in Task { @MainActor in self?.hear(state) } }
+        plug.tell = { [weak self] state in Task { @MainActor in self?.plugged = state } }
     }
 
     /// Look for a box nearby. The iPhone asks to pair if it has not met that box yet.
     func pair() {
         outdated = nil
         trying = true
-        way.start(anew: true)
+        air.start(anew: true)
     }
     func useWifi() { wifi = true }
 
@@ -79,39 +84,59 @@ final class BoxFinder {
     }
 
     private var bluetooth: Address? {
-        guard line == .up, let port else { return nil }
+        line == .up ? airPort.map { inside($0, .bluetooth) } : nil
+    }
+    private var cable: Address? {
+        plugged == .up ? cablePort.map { inside($0, .cable) } : nil
+    }
+    private func inside(_ port: UInt16, _ way: Address.Way) -> Address {
         var here = Address("127.0.0.1:\(port)")
-        here.bluetooth = true
+        here.way = way
         return here
+    }
+    /// The box needs one way at a time, and its one radio has enough to do.
+    private func rest() {
+        if trying { trying = false; air.stop() }
     }
 
     /// Runs until cancelled, which happens whenever the app leaves the screen. The iPhone would
-    /// stop the app then, and lose whatever the box sends, so Bluetooth is let go of properly.
+    /// stop the app then, and lose whatever the box sends, so every way is let go of properly.
     func watch() async {
-        port = await tunnel.listen()
+        airPort = await airTunnel.listen()
+        cablePort = await cableTunnel.listen()
+        plug.start(anew: false)
         defer {
-            way.stop()
+            air.stop()
+            plug.stop()
             trying = false
-            tunnel.close()
+            airTunnel.close()
+            cableTunnel.close()
         }
         var misses = 0, refusals = 0
         while !Task.isCancelled {
             if let here = found {
+                // The cable is the best way there is, so change to it as soon as it is plugged in.
+                if here.way != .cable, let cable, fits(cable, await Knock.on(cable)) {
+                    if Task.isCancelled { return }
+                    found = cable
+                    misses = 0
+                    rest()
+                    continue
+                }
                 // One lost answer is only the air being busy. The page reconnects by itself then.
-                let near = here.bluetooth ? here == bluetooth : await Knock.on(here).isBox
+                let near = here.way == .wifi ? await Knock.on(here).isBox : here == bluetooth || here == cable
                 if Task.isCancelled { return }
                 misses = near ? 0 : misses + 1
                 if misses >= 3 { found = nil; misses = 0 }
             } else {
-                if paired, !trying, line == .off { trying = true; way.start(anew: false) }
-                let near = [bluetooth].compactMap { $0 } + (wifi ? places : [])
+                if paired, !trying, line == .off { trying = true; air.start(anew: false) }
+                let near = [cable, bluetooth].compactMap { $0 } + (wifi ? places : [])
                 let answers = await knock(on: near)
                 if Task.isCancelled { return }
                 refusals = answers.values.contains(.refused) ? refusals + 1 : 0
                 blocked = refusals >= 3 // it also refuses while its own question is on the screen
                 found = near.first { fits($0, answers[$0]) }
-                // The box's one radio has enough to do without both.
-                if let found, !found.bluetooth, trying { trying = false; way.stop() }
+                if let found, found.way != .bluetooth { rest() }
             }
             try? await Task.sleep(for: .seconds(found == nil || misses > 0 ? 1 : 3))
         }
@@ -120,7 +145,7 @@ final class BoxFinder {
     /// Over Wi-Fi the page comes from the box, so any box fits. The page in this app may not.
     private func fits(_ place: Address, _ answer: Knock.Answer?) -> Bool {
         guard case .box(let version) = answer else { return false }
-        guard place.bluetooth, version != Self.version else { outdated = nil; return true }
+        guard place.way != .wifi, version != Self.version else { outdated = nil; return true }
         outdated = version > Self.version ? .app : .box
         return false
     }

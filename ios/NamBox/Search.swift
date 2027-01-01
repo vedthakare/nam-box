@@ -79,7 +79,7 @@ struct Search: View {
         if finder.line == .pairing {
             note("Say yes when your iPhone asks to pair.")
         } else if !searching {
-            note("Turn the box on, give it a minute, and hold your iPhone near it. You only pair once.")
+            note("Turn the box on, give it a minute, and hold your iPhone near it. You only pair once. Or plug the iPhone into the box with a USB cable.")
         } else if slow || !finder.paired {
             note(finder.paired ? "Turn the box on. It needs about a minute to start, and then your iPhone connects by itself."
                 : "Turn the box on if it is off. It needs about a minute to start.")

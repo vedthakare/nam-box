@@ -47,7 +47,7 @@ final class NamBoxTests: XCTestCase {
 
     /// Bluetooth, as far as a simulator can: the same packets over a cable.
     func testPairsOnceAndControlsTheBox() {
-        app.launchArguments = ["-link", "10.42.0.1:81", "-paired", "NO", "-wifi", "NO"]
+        app.launchArguments = ["-plug", "31500", "-link", "10.42.0.1:81", "-paired", "NO", "-wifi", "NO"]
         app.launch()
         expect(app.staticTexts["Connect your box"], within: 20, "it offers to pair")
         photo("1 pair")
@@ -80,7 +80,7 @@ final class NamBoxTests: XCTestCase {
     }
 
     func testFindsTheBoxOnWiFi() {
-        app.launchArguments = ["-paired", "NO", "-wifi", "YES"]
+        app.launchArguments = ["-plug", "31500", "-paired", "NO", "-wifi", "YES"]
         app.launch()
         expect(onPage("Live"), within: 40, "the box's own screen shows")
         XCTAssertFalse(onPage("Riff").exists, "and the box makes the sound")
@@ -95,8 +95,36 @@ final class NamBoxTests: XCTestCase {
         pullThePlug()
     }
 
+    /// The real way in: the stand-in calls the app, as the box does through the cable. It starts
+    /// without pairing, hands over a file, and falls back to Bluetooth while the cable is out.
+    func testCable() {
+        app.launchArguments = ["-link", "10.42.0.1:81", "-paired", "YES", "-wifi", "NO", "-open", "My amp & cab.nam"]
+        app.launch()
+        expect(app.buttons["My amp & cab.nam is on the box. Find it in Amps > Yours."], within: 60, "the file arrives")
+        expect(onPage("Live"), within: 20, "the amp shows")
+        photo("10 cable")
+        pullTheAmp(90)
+        sleep(4)
+        onPage("Mute").tap()
+        sleep(14)
+        expect(onPage("Live"), within: 10, "it goes on over Bluetooth")
+        pullTheAmp(-60)
+        sleep(30)
+        expect(onPage("Live"), within: 10, "and back on the cable")
+        pullTheAmp(40)
+        photo("11 cable again")
+    }
+
+    /// A file the box will not have.
+    func testRefusedFile() {
+        app.launchArguments = ["-link", "127.0.0.1:9", "-paired", "NO", "-wifi", "NO", "-open", "bad.nam"]
+        app.launch()
+        expect(app.buttons["bad.nam will not load: it is not a capture."], within: 40, "it says why")
+        photo("12 refused")
+    }
+
     func testSearches() {
-        app.launchArguments = ["-paired", "YES", "-link", "127.0.0.1:9", "-wifi", "YES", "-box", "127.0.0.1:9"]
+        app.launchArguments = ["-plug", "31500", "-paired", "YES", "-link", "127.0.0.1:9", "-wifi", "YES", "-box", "127.0.0.1:9"]
         app.launch()
         expect(app.staticTexts["Looking for your box"], within: 20, "it looks by itself")
         expect(app.buttons["Pair again"], within: 15, "and offers another way after a while")
@@ -104,7 +132,7 @@ final class NamBoxTests: XCTestCase {
     }
 
     func testPlaysWithoutABox() {
-        app.launchArguments = ["-paired", "NO", "-wifi", "NO"]
+        app.launchArguments = ["-plug", "31500", "-paired", "NO", "-wifi", "NO"]
         app.launch()
         let alone = app.buttons["Play without the box"]
         expect(alone, within: 20, "it can do without")

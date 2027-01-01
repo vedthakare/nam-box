@@ -46,7 +46,11 @@ jobs:
         run: |
           grep -E 'ASK link .*"set":\[2,0,' box.log
           grep -E 'ASK wifi .*"set":\[2,0,' box.log
+          # On the cable, on Bluetooth while it is out, and on the cable again.
+          test "$(sed -n '/Cable out/,$p' box.log | grep -cE 'ASK link .*"set":\[2,0,')" -gt 0
+          test "$(sed -n '/Cable in/,$p' box.log | grep -cE 'ASK cable .*"set":\[2,0,')" -gt 0
           grep 'POST /amps/twin.json' box.log
+          grep 'POST /captures?key=file%3AMy%20amp%20%26%20cab.nam' box.log
           ! grep WRONG box.log
       - name: Keep the screenshots
         if: always()

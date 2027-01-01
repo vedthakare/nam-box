@@ -4,7 +4,7 @@ It connects to the box over Bluetooth and shows the amp. You tap **Pair** once, 
 connects by itself. It needs no internet and no Wi-Fi, so it works in the middle of nowhere. Without a box, **Play without the box** runs the whole amp on the phone.
 
 **It has only run on simulated iPhones, against a stand-in box.** They have no Bluetooth, so the
-tests carry the same packets another way, and pairing itself has never been tried. No real phone
+tests carry the same packets another way, and pairing itself has never been tried. Neither has a real cable. No real phone
 or Pi has been tried yet.
 
 ## Put it on your iPhone
@@ -43,6 +43,20 @@ Share > **Add to Home Screen**. That gives you the same amp without the app's to
 From then on, open the app and it connects by itself. The box pairs with one phone. To add another,
 tap **Live** on the first, then **Pair another phone**, and pair the second within two minutes.
 
+### With a cable
+
+Plug the iPhone into one of the Pi's USB-A ports with a USB-A to USB-C cable and open the app.
+There is nothing to pair. The app changes to the cable by itself, and back to Bluetooth when you
+pull it out. It works only while the app is on the screen.
+
+The cable is the quickest way to move `.nam` files, but each of these works over Bluetooth too:
+
+- **To the box:** in the app, **Amps > Load .nam files**. Or tap a `.nam` file in Files, or share
+  one from another app, and pick **Nam box**. If the box is off, the file waits until it connects,
+  for as long as the app stays open.
+- **From the box:** in **Amps > Yours**, tap **Copy** beside one, then pick Files, AirDrop or
+  another app.
+
 ### Over Wi-Fi instead
 
 Wi-Fi shows the moving signal in finer detail and sends your own `.nam` files faster. Tap **Use
@@ -58,10 +72,12 @@ if the app stays on Bluetooth, check which Wi-Fi you are on.
 - `BoxFinder.swift` decides which way to reach the box, asks `/hello` to be sure it is one, and
   notices when it goes away.
 - `Radio.swift` finds the box over Bluetooth, pairs and connects again whenever it can.
-- `Tunnel.swift` lets the page reach the box over that link as if it were a website on the phone.
+- `Plug.swift` waits for the box to call through the USB cable.
+- `Inbox.swift` sends files that were opened with the app to the box.
+- `Tunnel.swift` lets the page reach the box over either link as if it were a website on the phone.
   [docs/bluetooth.md](../docs/bluetooth.md) describes what is sent.
 - `AmpScreen.swift` shows the amp and adds taps you can feel. On Wi-Fi the page comes from the
-  box. Over Bluetooth it is the copy in the app. The screen stays on while the box is connected.
+  box. Otherwise it is the copy in the app. The screen stays on while the box is connected.
 - `Search.swift` is what you see until then.
 - `NamBox/nam-box.html` is that copy, also used for playing without the box. After changing `ui/`,
   renew it: `cargo run -p ui -- --build && cp target/nam-box.html ios/NamBox/`

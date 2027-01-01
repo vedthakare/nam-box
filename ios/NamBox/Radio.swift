@@ -192,68 +192,34 @@ extension Radio: CBPeripheralDelegate {
 
 #if DEBUG
 /// Stands in for Bluetooth in the simulator, which has none. It carries the same packets over TCP
-/// to ios/test/box.js, each after its length in 2 bytes.
-final class Cable: Line, Wire, @unchecked Sendable { // everything happens on `Tunnel.queue`
+/// to ios/test/box.js.
+final class Stand: Line, @unchecked Sendable { // everything happens on `Tunnel.queue`
     var tell: (@Sendable (LineState) -> Void)?
-    let room = 182 // what an iPhone usually gets
     private let tunnel: Tunnel, place: Address
-    private var connection: NWConnection?
-    private var busy = false
+    private var cord: Cord?
 
     init(_ tunnel: Tunnel, to place: Address) { (self.tunnel, self.place) = (tunnel, place) }
 
     func start(anew: Bool) {
         Tunnel.queue.async { [self] in
-            guard connection == nil, let port = NWEndpoint.Port(rawValue: place.port) else { return }
+            guard cord == nil, let port = NWEndpoint.Port(rawValue: place.port) else { return }
             tell?(.looking)
             let link = NWConnection(host: NWEndpoint.Host(place.host), port: port, using: .tcp)
-            connection = link
-            link.stateUpdateHandler = { [weak self] state in
-                guard let self, connection === link else { return }
-                switch state {
-                case .ready: tunnel.join(self); tell?(.up); listen(link)
-                case .failed, .waiting: lost(link)
-                default: break
-                }
+            cord = Cord(link, room: 182, tunnel) { [weak self] up in // what an iPhone usually gets
+                guard let self else { return }
+                if up { tell?(.up); return }
+                cord = nil
+                tell?(.looking)
+                Tunnel.queue.asyncAfter(deadline: .now() + 1) { [weak self] in self?.start(anew: false) }
             }
-            link.start(queue: Tunnel.queue)
         }
     }
     func stop() {
-        Tunnel.queue.async { [self] in end(); tell?(.off) }
-    }
-    private func end() {
-        connection?.cancel()
-        connection = nil
-        busy = false
-        tunnel.leave()
-    }
-    private func lost(_ link: NWConnection) {
-        guard connection === link else { return }
-        end()
-        tell?(.looking)
-        Tunnel.queue.asyncAfter(deadline: .now() + 1) { [weak self] in self?.start(anew: false) }
-    }
-    private func listen(_ link: NWConnection) {
-        link.receive(minimumIncompleteLength: 2, maximumLength: 2) { [weak self] head, _, _, _ in
-            guard let self, let head, head.count == 2 else { self?.lost(link); return }
-            let length = Int(head[head.startIndex]) | Int(head[head.startIndex + 1]) << 8
-            link.receive(minimumIncompleteLength: length, maximumLength: length) { [weak self] packet, _, _, _ in
-                guard let self, let packet, packet.count == length, connection === link else { self?.lost(link); return }
-                tunnel.hear(packet)
-                listen(link)
-            }
+        Tunnel.queue.async { [self] in
+            cord?.cut()
+            cord = nil
+            tell?(.off)
         }
-    }
-    func send(_ packet: Data) -> Bool {
-        guard let connection, !busy else { return false }
-        busy = true // one at a time, so that waiting for the wire gets used too
-        connection.send(content: Data([UInt8(packet.count & 255), UInt8(packet.count >> 8)]) + packet, completion: .contentProcessed { [weak self] _ in
-            guard let self, self.connection === connection else { return }
-            busy = false
-            tunnel.pump()
-        })
-        return true
     }
 }
 #endif

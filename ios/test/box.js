@@ -1,8 +1,10 @@
 // A stand-in for the box on a Mac, where the real program does not build. It serves the page and
 // speaks enough of host/src/server.rs to show a rig, take changes and draw a moving picture. It
 // plays nothing. The port after its own takes the packets of docs/bluetooth.md over TCP, each after
-// its length in 2 bytes, because the simulator has no Bluetooth. Muting it the first time, on Wi-Fi and
-// again over that link, makes it vanish for 20 seconds, as if someone pulled the plug.
+// its length in 2 bytes, because the simulator has no Bluetooth. It plays the USB cable's part as well, by
+// calling the app on port 31417 of this Mac. Muting it the first time, on Wi-Fi and again over the link,
+// makes it vanish for 20 seconds, as if someone pulled the plug. Over the cable
+// only the cable goes, for 30.
 //
 //     node ios/test/box.js [port]        (default 8080)
 'use strict';
@@ -38,6 +40,7 @@ const server = http.createServer(async (ask, answer) => {
   if ((pathname === '/captures' || pathname === '/amps/twin.json') && ask.method === 'POST') {
     for await (const _ of ask);
     const key = searchParams.get('key') ?? 'amp:twin';
+    if (key.includes('bad')) return say(422, 'text/plain', 'it is not a capture.');
     captures = [...captures.filter(c => c.key !== key), { key, mine: true, name: key, sizes: false }];
     for (const phone of phones) send(phone, 1, JSON.stringify({ captures }));
     return say(200, 'text/plain', '');
@@ -85,6 +88,12 @@ function obey(socket, way, { seq, ask }) {
   if (seq) send(socket, 1, JSON.stringify({ ack: seq }));
   if (ask.mute && !gone.has(way)) { // once, because a phone that comes back asks to stay muted
     gone.add(way);
+    if (way === 'cable') {
+      pulled = true;
+      log('Cable out');
+      cord?.destroy();
+      return setTimeout(() => { pulled = false; log('Cable in'); }, 30_000);
+    }
     away = true;
     log('Gone');
     for (const phone of [...phones, ...links]) phone.destroy();
@@ -95,7 +104,7 @@ server.on('upgrade', (ask, socket) => {
   if (away) return socket.destroy();
   const key = crypto.createHash('sha1').update(ask.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${key}\r\n\r\n`);
-  const way = ask.headers.host.startsWith('127.0.0.1:') ? 'link' : 'wifi';
+  const way = { '127.0.0.1:31416': 'link', '127.0.0.1:31418': 'cable' }[ask.headers.host] ?? 'wifi';
   phones.add(socket);
   socket.on('close', () => phones.delete(socket));
   socket.on('error', () => {});
@@ -115,13 +124,12 @@ server.on('upgrade', (ask, socket) => {
   });
 });
 
-/* ---- The stand-in for Bluetooth ---- */
+/* ---- The stand-ins for Bluetooth and the cable ---- */
 
-const ROOM = 182, AHEAD = 8192;
+const AHEAD = 8192;
 const links = new Set();
-const bluetooth = net.createServer(link => {
-  if (away) return link.destroy();
-  log('Link up');
+let cord = null, pulled = false;
+const carry = (link, ROOM) => {
   links.add(link);
   const streams = new Map(), waiting = [];
   let left = Buffer.alloc(0), sent = 0, had = 0;
@@ -167,7 +175,20 @@ const bluetooth = net.createServer(link => {
       else return wrong(`kind ${kind}`);
     }
   });
+};
+const bluetooth = net.createServer(link => {
+  if (away) return link.destroy();
+  log('Link up');
+  carry(link, 182);
 });
+/** The box calls the phone, every second until it answers. */
+setInterval(() => {
+  if (cord || away || pulled) return;
+  const link = cord = net.connect(31417, '127.0.0.1');
+  link.on('error', () => {});
+  link.on('close', () => { if (cord === link) cord = null; });
+  link.on('connect', () => { log('Cable up'); carry(link, 2048); });
+}, 1000);
 
 const port = +(process.argv[2] ?? 8080);
 bluetooth.listen(port + 1);

@@ -9,12 +9,12 @@ protocol Wire: AnyObject {
     func send(_ packet: Data) -> Bool
 }
 
-/// Lets the page reach the box over Bluetooth as if the box were on this phone. It listens on
+/// Lets the page reach the box over Bluetooth or the cable as if the box were on this phone. It listens on
 /// 127.0.0.1, and each connection the page makes becomes one stream of packets. The packets are
 /// described in docs/bluetooth.md.
 final class Tunnel: @unchecked Sendable { // everything happens on `queue`
     static let queue = DispatchQueue(label: "tunnel")
-    private static let usualPort: NWEndpoint.Port = 31416
+    private let usualPort: NWEndpoint.Port
 
     private enum Kind: UInt8 { case open, data, end, received }
 
@@ -25,21 +25,28 @@ final class Tunnel: @unchecked Sendable { // everything happens on `queue`
     private var had: UInt32 = 0  // bytes that came since the wire was joined
     private var told: UInt32 = 0 // how many of them the box knows about
 
+    init(port: NWEndpoint.Port) { usualPort = port }
+
+    /// Something to hear connections from this phone alone.
+    static func listener(on port: NWEndpoint.Port) -> NWListener? {
+        let how = NWParameters.tcp
+        how.allowLocalEndpointReuse = true
+        how.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)
+        return try? NWListener(using: how)
+    }
+
     // MARK: The page's side
 
     /// Start listening. Returns the port, or nil if the phone allows none.
     func listen() async -> UInt16? {
         await withCheckedContinuation { answer in
-            Self.queue.async { self.listen(on: Self.usualPort) { answer.resume(returning: $0) } }
+            Self.queue.async { self.listen(on: self.usualPort) { answer.resume(returning: $0) } }
         }
     }
 
     private func listen(on port: NWEndpoint.Port, _ done: @escaping (UInt16?) -> Void) {
-        let how = NWParameters.tcp
-        how.allowLocalEndpointReuse = true
-        how.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)
         listener?.cancel()
-        listener = try? NWListener(using: how)
+        listener = Self.listener(on: port)
         guard let listener else { return done(nil) }
         var settled = false
         listener.newConnectionHandler = { [weak self] in self?.accept($0) }
