@@ -94,7 +94,7 @@ dialog>form[method=dialog] .main{min-width:7rem}
 #amplist:not(:has(div)){padding:1.4rem .5rem .6rem;display:block}
 .list>div{display:flex;border-radius:12px}
 .list button{flex:1;display:block;min-height:56px;padding:.5rem;border-radius:12px;text-align:left;white-space:normal;line-height:1.3}
-.list button.gone{flex:none;padding:0 .8rem;color:var(--soft);font-size:.95rem}
+.list button.gone,.copy{flex:none;padding:0 .8rem;color:var(--soft);font-size:.95rem}.copy{display:flex;align-items:center;text-decoration:none}
 .list b{display:block;font-size:1.08rem;font-weight:600}
 .list small{display:block;font-size:.95rem;color:var(--soft)}
 .list>div:has([aria-current=true]){background:var(--lift)}

@@ -1,4 +1,5 @@
-//! What the tests with a pretend BlueZ share.
+//! What the tests with a pretend BlueZ or usbmuxd share. Each uses a part of it.
+#![allow(dead_code)]
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;

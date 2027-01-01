@@ -126,6 +126,9 @@ const tests = {
     await a.click('#amplist >> text=Fender Twin Reverb');
     await until(() => text(b, '[data-kind=amp] .col >> nth=0 >> b'), 'Twin');
     await a.click('#amptabs >> text=Yours');
+    const [copy] = await Promise.all([a.waitForEvent('download'), a.getByLabel('Copy lstm to this device').click()]);
+    assert.equal(copy.suggestedFilename(), 'lstm.nam');
+    assert.deepEqual(fs.readFileSync(await copy.path()), fs.readFileSync(path.join(MODELS, 'lstm.nam')));
     await a.getByLabel('Delete lstm').click();
     await until(async () => fs.existsSync(path.join(data, 'captures/lstm.nam')), false);
     await b.click('#amps');

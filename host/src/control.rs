@@ -586,6 +586,11 @@ impl Control {
         Ok(())
     }
 
+    /// A file as it was loaded. What is built in cannot be copied.
+    pub fn copy(&self, shelf: Shelf, key: &str) -> Result<Vec<u8>> {
+        std::fs::read(self.place(shelf, key)?).map_err(|e| e.to_string())
+    }
+
     pub fn delete(&self, shelf: Shelf, key: &str) -> Result {
         let path = self.place(shelf, key)?;
         std::fs::remove_file(path).map_err(|e| e.to_string())?;
