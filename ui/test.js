@@ -247,6 +247,36 @@ const tests = {
       assert((await kinds(page)).startsWith('input'), bad);
     }
   },
+  async 'an iPhone plays past its silent switch, recovers after a call and keeps pulls to itself'(page) {
+    // What Safari has and lacks there.
+    await page.addInitScript(() => {
+      navigator.audioSession = { type: 'auto' };
+      delete AudioContext.prototype.setSinkId;
+      const Real = AudioContext;
+      window.AudioContext = class extends Real { constructor(o) { super(o); window.context = this; } };
+    });
+    await page.reload();
+    await page.waitForSelector('.stage');
+    await page.click('#riff');
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => navigator.audioSession.type), 'playback');
+    await page.evaluate(() => context.suspend()); // as a phone call does
+    await page.click('#riff');
+    await page.waitForFunction(() => context.state === 'running');
+    assert.equal(await page.getAttribute('#riff', 'aria-pressed'), 'true');
+    await page.click('#out');
+    assert.match(await text(page, '#outsay'), /Bluetooth settings/);
+    assert.equal(await page.locator('#outfind').isVisible(), false);
+    await page.click('#outsheet >> text=Done');
+    const kept = x => page.$eval('[data-kind=drive] .col', (node, clientX) => {
+      const touches = [new Touch({ identifier: 1, target: node, clientX, clientY: 200 })];
+      return !node.dispatchEvent(new TouchEvent('touchstart', { touches, bubbles: true, cancelable: true }));
+    }, x);
+    assert.deepEqual([await kept(10), await kept(200)], [true, false]);
+    await page.click('#guitar');
+    await page.waitForSelector('#input[open]');
+    assert.equal(await page.evaluate(() => navigator.audioSession.type), 'play-and-record');
+  },
   async 'upright phones pull sideways and nothing overflows'(page) {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.waitForTimeout(500); // the stages ease into their new places

@@ -18,6 +18,7 @@ const still = new RigEngine(wasm, RATE); // works out the picture while nothing 
 const KINDS = JSON.parse(new TextDecoder().decode(still.describe()));
 const kindOf = key => KINDS.find(k => k.key === key);
 const onBox = 'box' in document.documentElement.dataset; // the Raspberry Pi makes the sound, not this page
+const slow = document.documentElement.dataset.box === 'slow'; // over Bluetooth, from the phone app
 const place = onBox ? 'on the box' : 'on this device';
 const encode = id => new TextEncoder().encode($(id).textContent).buffer;
 
@@ -364,10 +365,15 @@ function drawTools() {
 
 /* ---- Sheets ---- */
 
-function choice(name, about, act, { current = false, gone } = {}) {
+function choice(name, about, act, { current = false, copy, gone } = {}) {
   const pick = make('button', { onclick: act }, make('b', { textContent: name }), make('small', { textContent: about }));
   pick.setAttribute('aria-current', current);
   const row = make('div', {}, pick);
+  if (copy) {
+    const out = make('a', { className: 'copy', textContent: 'Copy', ...copy });
+    out.setAttribute('aria-label', `Copy ${name} to this device`);
+    row.append(out);
+  }
   if (gone) {
     const bin = make('button', { className: 'gone', textContent: 'Delete', onclick: gone });
     bin.setAttribute('aria-label', `Delete ${name}`);
@@ -444,6 +450,7 @@ async function takeAmp(key, capture) {
   const failed = still.apply([['load_amp', AMP, capture.data]]);
   if (failed) return new TextDecoder().decode(failed);
   captures[key] = { ...capture, mine: true };
+  navigator.storage?.persist?.().catch(() => {}); // Safari may clear a page's files after a week without a visit
   heard.amp = null;
   store.run('captures', 'readwrite', t => t.put({ name: capture.name, about: capture.about, data: capture.data }, key))
     .catch(() => ampSay(`${capture.name} is loaded, but this browser will not keep it for next time.`));
@@ -453,8 +460,10 @@ async function ampBytes(key) {
   if (captures[key]) return captures[key].data;
   const amp = fromCatalog(key);
   if (!amp) return null;
-  // Straight from the collection, or from a copy kept beside this page.
-  for (const url of [catalog.files + encodeURIComponent(amp.file), `amps/${amp.key}.json`]) {
+  // Straight from the collection, or from a copy kept beside this page. The box keeps them all,
+  // and a phone on its Wi-Fi may have no internet to try.
+  const places = [catalog.files + encodeURIComponent(amp.file), `amps/${amp.key}.json`];
+  for (const url of onBox ? places.reverse() : places) {
     try {
       const answer = await fetch(url, { signal: AbortSignal.timeout(30_000) });
       if (answer.ok) return await answer.arrayBuffer();
@@ -463,12 +472,19 @@ async function ampBytes(key) {
   return null;
 }
 async function pickCatalog(amp) {
-  const key = `amp:${amp.key}`;
+  const key = `amp:${amp.key}`, about = `${amp.about}. Captured by ${amp.by}`;
+  // The box has its own copies, so nothing needs to pass through the phone.
+  if (box && !captures[key]) {
+    wanted = key;
+    ampSay(`Loading ${amp.name}\u2026`);
+    if (!await box.ask('POST', `amps/${amp.key}.json`)) captures[key] ??= { name: amp.name, about, sizes: false, mine: true };
+    if (wanted !== key) return openAmps(false);
+  }
   if (!captures[key]) {
     wanted = key;
     ampSay(`Downloading ${amp.name}\u2026`);
     const data = await ampBytes(key);
-    const failed = !data ? 'check your internet connection and try again.' : captures[key] ? null : await takeAmp(key, { name: amp.name, about: `${amp.about}. Captured by ${amp.by}`, data });
+    const failed = !data ? 'check your internet connection and try again.' : captures[key] ? null : await takeAmp(key, { name: amp.name, about, data });
     if (failed) { if (wanted === key) ampSay(`${amp.name} did not load: ${failed}`); return; }
     if (wanted !== key) return openAmps(false);
   }
@@ -486,14 +502,19 @@ function openAmps(show = true) {
   if (show && !$('ampsheet').open) { ampSay(''); group = groupOf(rig.amp); $('ampsheet').showModal(); }
   [...$('amptabs').children].forEach(b => b.setAttribute('aria-pressed', b.textContent === group));
   const inUse = key => ({ current: key === rig.amp && !!find(AMP) });
-  const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(false); }, { ...inUse(key), gone: c.mine && (() => {
-    delete captures[key];
-    if (rig.amp === key) { rig.amp = 'a2'; draw(); commit(); }
-    if (box) box.ask('DELETE', `/captures?key=${encodeURIComponent(key)}`); else store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
-    history = history.filter(h => JSON.parse(h).amp !== key);
-    $('undo').disabled = !history.length;
-    openAmps(false);
-  }) });
+  const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(false); }, {
+    ...inUse(key),
+    // The phone may want back what it or another one put on the box.
+    copy: box && c.mine && key.startsWith('file:') && { href: `captures?key=${encodeURIComponent(key)}`, download: `${key.slice(5).replace(/\.(nam|json)$/i, '')}.nam` },
+    gone: c.mine && (() => {
+      delete captures[key];
+      if (rig.amp === key) { rig.amp = 'a2'; draw(); commit(); }
+      if (box) box.ask('DELETE', `/captures?key=${encodeURIComponent(key)}`); else store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
+      history = history.filter(h => JSON.parse(h).amp !== key);
+      $('undo').disabled = !history.length;
+      openAmps(false);
+    }),
+  });
   $('ampsize').hidden = !find(AMP) || groupOf(rig.amp) !== group || !hasSizes(rig.amp);
   $('ampsize').textContent = `Use the ${rig.light ? 'full' : 'light'} version of ${captures[rig.amp].name}`;
   if (group === 'Yours') {
@@ -611,17 +632,18 @@ const outputs = {
 const ABOUT = { bluetooth: 'Bluetooth', wired: 'Wired or built in', other: 'Follows the sound settings' };
 const STATE = { connected: 'connected', paired: 'paired', found: 'not paired yet' };
 let moving = false; // while sound is moving to another speaker
+const outSay = (text, bad = false) => { $('outsay').textContent = text; $('outsay').classList.toggle('bad', bad); };
 /** List the outputs again. Safe to call at any time. */
 async function drawOutputs() {
   const list = await outputs.list();
   $('outlist').replaceChildren(...list.map(o => choice(o.name, ABOUT[o.kind] + (o.state ? `, ${STATE[o.state]}` : ''), async () => {
     if (moving) return;
     moving = true;
-    $('outsay').textContent = o.kind === 'bluetooth' ? `Connecting to ${o.name}\u2026` : '';
+    outSay(o.kind === 'bluetooth' ? `Connecting to ${o.name}\u2026` : '');
     try {
       await outputs.choose(o.id);
-      $('outsay').textContent = o.kind === 'bluetooth' ? 'Bluetooth adds a delay you will feel when you play. Use a wire for playing, Bluetooth for listening.' : '';
-    } catch (error) { $('outsay').textContent = `${o.name} did not connect: ${error.message}`; }
+      outSay(o.kind === 'bluetooth' ? 'Bluetooth adds a delay you will feel when you play. Use a wire for playing, Bluetooth for listening.' : '');
+    } catch (error) { outSay(`${o.name} did not connect: ${error.message}`, true); }
     moving = false;
     drawOutputs();
   }, { current: o.current })));
@@ -631,8 +653,8 @@ async function drawOutputs() {
   return list;
 }
 async function openOutputs() {
-  $('outsay').textContent = outputs.able || outputs.scan ? '' :
-    'Here the sound follows your phone or computer. Connect a Bluetooth speaker in its Bluetooth settings, or plug in a cable, and it switches over.';
+  outSay(outputs.able || outputs.scan ? '' :
+    'Here the sound follows your phone or computer. Connect a Bluetooth speaker in its Bluetooth settings, or plug in a cable, and it switches over.');
   $('outsheet').showModal();
   await drawOutputs();
 }
@@ -641,18 +663,18 @@ $('outfind').onclick = async () => {
   $('outfind').disabled = true;
   try {
     if (outputs.scan) {
-      $('outsay').textContent = 'Looking. Put your speaker in pairing mode.';
+      outSay('Looking. Put your speaker in pairing mode.');
       const often = setInterval(drawOutputs, 1500);
-      try { await outputs.scan(); $('outsay').textContent = ''; } finally { clearInterval(often); }
+      try { await outputs.scan(); outSay(''); } finally { clearInterval(often); }
     } else {
       // Browsers only name speakers once a page may use the microphone.
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach(t => t.stop());
-      $('outsay').textContent = '';
+      outSay('');
     }
   } catch (error) {
-    $('outsay').textContent = outputs.scan ? `The search stopped: ${error.message}`
-      : 'This page may not list your speakers. Choose the speaker in your sound settings, or allow the microphone here and try again.';
+    outSay(outputs.scan ? `The search stopped: ${error.message}`
+      : 'This page may not list your speakers. Choose the speaker in your sound settings, or allow the microphone here and try again.', true);
   }
   $('outfind').disabled = false;
   drawOutputs();
@@ -668,6 +690,15 @@ navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
 
 let source = null, starting = false, muted = false;
 const playing = () => source !== null;
+/** Tell an iPhone what the sound is for. Otherwise its silent switch mutes the page. */
+function session(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* it decides */ } }
+let awake = null;
+/** Keep the screen on while there is something to watch, where the browser allows it. */
+async function stayAwake() {
+  const want = playing() && document.visibilityState === 'visible';
+  if (!want) { awake?.release().catch(() => {}); awake = null; }
+  else if (!awake || awake.released) awake = await navigator.wakeLock?.request('screen').catch(() => null) ?? null;
+}
 const mute = on => { muted = on; audio?.send({ muted }); box?.mute(on || hushed); };
 /** Put the engine on the audio thread, or in the page where the browser forbids that. */
 async function makePlayer(context, tell) {
@@ -686,6 +717,7 @@ async function makePlayer(context, tell) {
 async function startAudio() {
   if (audio) return audio.context.resume();
   const context = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' });
+  context.resume(); // now, while the tap still counts: Safari ignores it later
   try {
     if (outputs.able && outputs.sink) await context.setSinkId(outputs.sink).catch(() => { outputs.sink = ''; });
     const { node, send } = await makePlayer(context, message => {
@@ -703,6 +735,7 @@ async function startAudio() {
 function setSource(next) {
   source = next;
   audio?.send({ source: next });
+  stayAwake();
   $('riff').setAttribute('aria-pressed', next === 'riff');
   $('guitar').setAttribute('aria-pressed', next === 'guitar');
   if (next !== 'guitar') {
@@ -713,9 +746,11 @@ function setSource(next) {
   if (!next) { stillDue = true; setTimeout(() => { if (!source) audio?.context.suspend(); }, 150); }
 }
 $('riff').onclick = async () => {
-  if (source === 'riff') return setSource(null);
+  // A phone call or a locked screen may have stopped the sound. Then a tap brings it back.
+  if (source === 'riff' && audio.context.state === 'running') return setSource(null);
   if (starting) return;
   starting = true;
+  session('playback');
   try { await startAudio(); setSource('riff'); say(''); }
   catch { say('This browser could not start the sound. Try a current Chrome, Edge, Firefox or Safari.', true); }
   starting = false;
@@ -730,6 +765,7 @@ async function connect(device) {
     return false;
   }
   starting = true;
+  session('play-and-record');
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
       echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, sampleRate: RATE,
@@ -812,7 +848,7 @@ function pitch(x, rate) {
 }
 let tuned = 0;
 function drawTuner(now) {
-  if (now - tuned < 70 || !seen) return;
+  if (now - tuned < 70 || !seen || seen.lined) return;
   tuned = now;
   const hz = playing() ? pitch(seen.data.subarray(0, WATCH), RATE / STEP) : 0;
   if (!hz) return;
@@ -846,9 +882,22 @@ const eased = new Map(); // what each control looks like now, on its way to its 
 const pen = $('signal').getContext('2d');
 let hotNow = [], clipped = 0;
 
+/** Over Bluetooth, ask for only the stretch of each stage that will be drawn, or for what the tuner needs. */
+let strip = null; // where each control was last drawn
+function sketch() {
+  if ($('tuner').open || !strip) return { step: 1, shown: null, parts: [[0, 0, WATCH]] };
+  const { cols, shown, blend } = strip, start = cols[0].from, end = cols.at(-1).from + cols.at(-1).size, parts = [];
+  const at = x => clamp((x - start) / (end - start), 0, 1) * (shown - 2);
+  for (const c of cols) {
+    const from = Math.floor(at(c.from - blend)), to = Math.ceil(at(c.from + c.size + blend)) + 2, last = parts.at(-1);
+    if (last?.[0] === c.i) last[2] = to; else parts.push([c.i, from, to]);
+  }
+  return { step: 2, shown, parts };
+}
+
 function paint(now) {
   requestAnimationFrame(paint);
-  if (box) box.look(); else if (stillDue) takeStill();
+  if (box) box.look(slow ? sketch() : undefined); else if (stillDue) takeStill();
   if ($('tuner').open) drawTuner(now);
   const canvas = $('signal'), wide = canvas.clientWidth, tall = canvas.clientHeight, sharp = Math.min(2, devicePixelRatio);
   if (!wide || !seen) return;
@@ -877,14 +926,19 @@ function paint(now) {
     const goal = c.stage.on ? width(c) : 0.3, was = eased.get(c.node) ?? 0.05;
     const half = calm || Math.abs(goal - was) < 0.001 ? goal : was + (goal - was) * 0.35;
     eased.set(c.node, half);
-    cols.push({ from: side ? box.top - origin.top : box.left - origin.left, size, half: half * across.size / 2, i: c.index, on: c.stage.on, id: c.stage.id, node: c.node });
+    const from = side ? box.top - origin.top : box.left - origin.left;
+    cols.push({ from, size, center: from + size / 2, half: half * across.size / 2, i: c.index, on: c.stage.on, id: c.stage.id, node: c.node });
   }
   if (!cols.length) return;
+  // The ends run on to the edges of the glass, beside the camera.
+  const head = cols[0], tail = cols.at(-1), past = side ? 0 : origin.width - $('chain').clientWidth;
+  if (past && head.from > 0) { head.size += head.from; head.from = 0; }
+  if (past && tail.from + tail.size < length) tail.size = length - tail.from;
   for (const node of eased.keys()) if (!node.isConnected) eased.delete(node);
 
   const body = pen.createLinearGradient(0, 0, length, 0);
   for (const c of cols) {
-    const at = clamp((c.from + c.size / 2) / length, 0, 1), rgb = heatAt(hotNow[c.i]);
+    const at = clamp(c.center / length, 0, 1), rgb = heatAt(hotNow[c.i]);
     body.addColorStop(at, c.on ? css(rgb) : css(rgb, 0.6));
   }
   pen.clearRect(0, 0, length, side ? wide : tall);
@@ -917,19 +971,20 @@ function paint(now) {
     if (learned && c.id !== open && !c.node.matches(':hover,.pulled,:focus-visible')) continue;
     pen.fillStyle = '#f3f6f8';
     pen.beginPath();
-    pen.roundRect(c.from + c.size / 2 - 13, middle + (side ? 1 : -1) * c.half - 2.5, 26, 5, 2.5);
+    pen.roundRect(c.center - 13, middle + (side ? 1 : -1) * c.half - 2.5, 26, 5, 2.5);
     pen.fill();
   }
 
   // One stretch of sound across the whole screen, each part as it leaves that stage.
   const data = seen.data, shown = Math.min(1800, Math.round(length * 1.2)), slack = WATCH - shown;
   let first = 0, tallest = -1;
-  for (let i = 1; i < slack; i++) if (data[i - 1] <= 0 && data[i] > 0) {
+  if (!seen.lined) for (let i = 1; i < slack; i++) if (data[i - 1] <= 0 && data[i] > 0) {
     let crest = 0;
     for (let j = i; j < i + 60; j++) crest = Math.max(crest, data[j]);
     if (crest > tallest * 1.02) { tallest = crest; first = i; }
   }
   const start = cols[0].from, end = cols.at(-1).from + cols.at(-1).size, blend = 14;
+  strip = { cols, shown, blend };
   const read = (i, at) => {
     const base = Math.min(i, count - 1) * WATCH, whole = Math.floor(at), part = at - whole;
     return data[base + whole] * (1 - part) + data[base + Math.min(whole + 1, WATCH - 1)] * part;
@@ -955,12 +1010,22 @@ function paint(now) {
   pen.stroke();
 
   if (source === 'guitar' && now - clipped > 4000) {
-    let peak = 0;
+    let peak = seen.peak ?? 0;
     for (let i = 0; i < WATCH; i++) peak = Math.max(peak, Math.abs(data[i]));
     if (peak > 0.98 * 10 ** (rig.stages[0].p[0] / 20)) { clipped = now; say('Your guitar is too loud for the input. Turn down the interface.', true); }
   }
 }
 
+document.addEventListener('visibilitychange', () => {
+  stayAwake();
+  if (document.visibilityState === 'visible' && playing()) audio?.context.resume().catch(() => {});
+});
+// Safari goes back a page when a pull starts at the screen's edge or runs sideways. Pulls are ours.
+$('chain').addEventListener('touchstart', e => {
+  const x = e.touches[0].clientX;
+  if (e.cancelable && (x < 32 || x > innerWidth - 32) && e.target.closest('.col')) e.preventDefault();
+}, { passive: false });
+$('chain').addEventListener('touchmove', e => { if (e.cancelable && $('chain').querySelector('.pulled')) e.preventDefault(); }, { passive: false });
 upright.addEventListener('change', () => say(''));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
@@ -1002,6 +1067,7 @@ function startBox() {
         const plain = !rig.scenes?.length;
         if (plain) Object.assign(rig, { scene: 1, scenes: makeScenes(rig.stages) });
         source = 'guitar'; // always playing
+        stayAwake();
         draw();
         if (plain) commit();
       } else if (news.set) {
@@ -1029,12 +1095,22 @@ function startBox() {
     choose: id => move('choose', id),
     scan: () => move('scan'),
   });
+  // While the phone slept the connection may have died without a word, so make a new one.
+  let left = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') left = Date.now();
+    else if (left && Date.now() - left > 10_000) box.refresh();
+  });
   $('hush').onclick = () => {
     hushed = !hushed;
     $('hush').setAttribute('aria-pressed', hushed);
     mute(muted);
   };
-  $('live').onclick = () => $('livesheet').showModal();
+  $('live').onclick = () => { $('livenote').textContent = ''; $('livesheet').showModal(); };
+  $('addphone').onclick = async () => {
+    const failed = await box.ask('POST', 'phones/add');
+    $('livenote').textContent = failed ? `That did not work: ${failed}` : 'For two minutes, another phone can pair. Open the app on it close to the box.';
+  };
   lost(true);
   say('Connecting to the box\u2026');
   requestAnimationFrame(paint);

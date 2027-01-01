@@ -52,6 +52,7 @@ output is a 32-bit float WAV. Captures to try are at [TONE3000](https://www.tone
 - `host/`: the program for the Raspberry Pi: live sound, phone control, Bluetooth and MIDI.
 - `ui/`: the touchscreen page (`ui/web/`), the chain compiled for the browser (`ui/wasm/`),
   and the program that builds and serves them.
+- `ios/`: the [iPhone app](ios/README.md), which finds the box without any internet.
 - `reference/`: scripts that build and run the C++
   [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), and the
   [comparison results](reference/README.md).

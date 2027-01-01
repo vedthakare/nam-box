@@ -6,7 +6,7 @@ use crate::midi::{Event, Knob};
 use crate::outputs::Target;
 use crate::player::{Command, Picture, Remote, Stats, Trash};
 use crate::saved::{steps, SavedRig, Step, OUTPUT};
-use crate::sound::{cards, Running};
+use crate::sound::{card_of, cards, Running};
 use crate::RATE;
 use rig::{impulse_response, AmpUnit, Kind, Stage};
 use rtrb::{Consumer, Producer};
@@ -130,7 +130,7 @@ pub struct Chores {
     pub side: Consumer<f32>,
 }
 
-fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     // A panic elsewhere leaves settings that are still worth playing with.
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -586,6 +586,11 @@ impl Control {
         Ok(())
     }
 
+    /// A file as it was loaded. What is built in cannot be copied.
+    pub fn copy(&self, shelf: Shelf, key: &str) -> Result<Vec<u8>> {
+        std::fs::read(self.place(shelf, key)?).map_err(|e| e.to_string())
+    }
+
     pub fn delete(&self, shelf: Shelf, key: &str) -> Result {
         let path = self.place(shelf, key)?;
         std::fs::remove_file(path).map_err(|e| e.to_string())?;
@@ -636,7 +641,10 @@ impl Control {
         let others = found.into_iter();
         // The Pi's HDMI sockets are cards too, but take a format of their own.
         let others = others.filter(|c| {
-            interface.is_none_or(|r| r.pcm != c.pcm) && !c.name.to_lowercase().contains("hdmi")
+            // One card can have several outputs, but not play through two at once. On the audio
+            // board the other one also feeds the SEND jack.
+            interface.is_none_or(|r| card_of(&r.pcm) != card_of(&c.pcm))
+                && !c.name.to_lowercase().contains("hdmi")
         });
         list.extend(others.map(|card| Output {
             id: card.pcm,

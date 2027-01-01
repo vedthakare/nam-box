@@ -2,7 +2,7 @@ use axum::body::Bytes;
 use host::control::Control;
 use host::player::{player, Player};
 use host::sound::{cards, hurry, idle, stay_in_memory, Interface, Running, Setup};
-use host::{midi, outputs, server, RATE};
+use host::{midi, outputs, phones, server, RATE};
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
@@ -25,6 +25,9 @@ Options:
     --port N          where phones connect (default: 8080)
     --data FOLDER     where rigs and captures are kept (default: nam-box-data)
     --page FILE       the page for phones (default: target/nam-box.html)
+    --amps FOLDER     ready-made amps, so that phones need no internet to choose one
+    --bluetooth       let phones connect over Bluetooth too
+    --cable           let an iPhone connect with a USB cable too
     --pretend FILE    play this WAV over and over instead of using a sound card";
 
 struct Options {
@@ -32,6 +35,9 @@ struct Options {
     port: u16,
     data: PathBuf,
     page: PathBuf,
+    amps: Option<PathBuf>,
+    bluetooth: bool,
+    cable: bool,
     pretend: Option<PathBuf>,
     task: Task,
 }
@@ -54,6 +60,9 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         port: 8080,
         data: "nam-box-data".into(),
         page: "target/nam-box.html".into(),
+        amps: None,
+        bluetooth: false,
+        cable: false,
         pretend: None,
         task: Task::Play,
     };
@@ -71,6 +80,9 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--port" => options.port = number(value()?, 1, 65_535)? as u16,
             "--data" => options.data = value()?.into(),
             "--page" => options.page = value()?.into(),
+            "--amps" => options.amps = Some(value()?.into()),
+            "--bluetooth" => options.bluetooth = true,
+            "--cable" => options.cable = true,
             "--pretend" => options.pretend = Some(value()?.into()),
             "--list" => options.task = Task::List,
             "--measure-delay" => options.task = Task::Measure,
@@ -170,10 +182,13 @@ fn play(options: Options) -> Result<(), String> {
     spawn("tidying", move || server::tidy_up(&c, leftovers, &show));
 
     let keep = control.clone();
+    let door = Arc::new(phones::Door::default());
     let app = server::App {
         control: control.clone(),
         page: page.into(),
+        amps: options.amps.map(Arc::new),
         pictures,
+        door: door.clone(),
     };
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -185,6 +200,13 @@ fn play(options: Options) -> Result<(), String> {
             .await
             .map_err(|e| format!("could not use port {}: {e}", options.port))?;
         println!("On your phone, open {}", address_for_phones(options.port));
+        if options.bluetooth {
+            tokio::spawn(phones::listen(door, options.port));
+        }
+        #[cfg(unix)]
+        if options.cable {
+            tokio::spawn(host::cable::listen(options.port));
+        }
         if let Some(id) = last_output {
             tokio::spawn(async move { control.resume_output(&id).await });
         }
