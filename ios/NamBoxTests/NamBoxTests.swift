@@ -115,6 +115,25 @@ final class NamBoxTests: XCTestCase {
         photo("11 cable again")
     }
 
+    /// One of your own captures leaves the box again.
+    func testCopiesOut() {
+        app.launchArguments = ["-link", "127.0.0.1:9", "-paired", "NO", "-wifi", "NO", "-open", "Out & back.nam"]
+        app.launch()
+        let note = app.buttons["Out & back.nam is on the box. Find it in Amps > Yours."]
+        expect(note, within: 60, "the file arrives")
+        XCTAssert(note.waitForNonExistence(timeout: 15), "the note leaves by itself")
+        expect(onPage("Live"), within: 20, "the amp shows")
+        onPage("Amps").tap()
+        onPage("Yours").tap()
+        let copy = onPage("Copy Out & back to this device")
+        expect(copy, within: 10, "it can be copied")
+        copy.tap()
+        let sheet = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'ActivityListView' OR label == 'Save to Files'")).firstMatch
+        expect(sheet, within: 20, "the iPhone asks where it should go")
+        sleep(2)
+        photo("13 copy out")
+    }
+
     /// A file the box will not have.
     func testRefusedFile() {
         app.launchArguments = ["-link", "127.0.0.1:9", "-paired", "NO", "-wifi", "NO", "-open", "bad.nam"]

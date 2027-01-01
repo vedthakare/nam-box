@@ -141,7 +141,11 @@ struct AmpScreen: UIViewRepresentable {
             if let code = (answer as? HTTPURLResponse)?.statusCode, code != 200 { return nil }
             let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let file = folder.appending(path: name)
+            // The box sends no name of its own. If the link's did not come through, the address has it.
+            let key = answer.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: true) }?.queryItems?.first { $0.name == "key" }?.value
+            let known = key.flatMap { $0.hasPrefix("file:") ? String($0.dropFirst(5)) : nil }
+            let best = name.lowercased().hasSuffix(".nam") ? name : known ?? name
+            let file = folder.appending(path: best.replacingOccurrences(of: "/", with: "-"))
             files[download] = file
             return file
         }

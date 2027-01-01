@@ -110,7 +110,7 @@ dialog>form[method=dialog] .main{min-width:7rem}
 #amplist:not(:has(div)){padding:1.4rem .5rem .6rem;display:block}
 .list>div{display:flex;border-radius:12px}
 .list button{flex:1;display:block;min-height:56px;padding:.5rem;border-radius:12px;text-align:left;white-space:normal;line-height:1.3}
-.list button.gone{flex:none;padding:0 .8rem;color:var(--soft);font-size:.95rem}
+.list button.gone,.copy{flex:none;padding:0 .8rem;color:var(--soft);font-size:.95rem}.copy{display:flex;align-items:center;text-decoration:none}
 .list b{display:block;font-size:1.08rem;font-weight:600}
 .list small{display:block;font-size:.95rem;color:var(--soft)}
 .list>div:has([aria-current=true]){background:var(--lift)}
@@ -29518,10 +29518,15 @@ function drawTools() {
 
 /* ---- Sheets ---- */
 
-function choice(name, about, act, { current = false, gone } = {}) {
+function choice(name, about, act, { current = false, copy, gone } = {}) {
   const pick = make('button', { onclick: act }, make('b', { textContent: name }), make('small', { textContent: about }));
   pick.setAttribute('aria-current', current);
   const row = make('div', {}, pick);
+  if (copy) {
+    const out = make('a', { className: 'copy', textContent: 'Copy', ...copy });
+    out.setAttribute('aria-label', `Copy ${name} to this device`);
+    row.append(out);
+  }
   if (gone) {
     const bin = make('button', { className: 'gone', textContent: 'Delete', onclick: gone });
     bin.setAttribute('aria-label', `Delete ${name}`);
@@ -29650,14 +29655,19 @@ function openAmps(show = true) {
   if (show && !$('ampsheet').open) { ampSay(''); group = groupOf(rig.amp); $('ampsheet').showModal(); }
   [...$('amptabs').children].forEach(b => b.setAttribute('aria-pressed', b.textContent === group));
   const inUse = key => ({ current: key === rig.amp && !!find(AMP) });
-  const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(false); }, { ...inUse(key), gone: c.mine && (() => {
-    delete captures[key];
-    if (rig.amp === key) { rig.amp = 'a2'; draw(); commit(); }
-    if (box) box.ask('DELETE', `/captures?key=${encodeURIComponent(key)}`); else store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
-    history = history.filter(h => JSON.parse(h).amp !== key);
-    $('undo').disabled = !history.length;
-    openAmps(false);
-  }) });
+  const own = ([key, c]) => choice(c.name, c.about, () => { ampSay(''); useAmp(key); openAmps(false); }, {
+    ...inUse(key),
+    // The phone may want back what it or another one put on the box.
+    copy: box && c.mine && key.startsWith('file:') && { href: `captures?key=${encodeURIComponent(key)}`, download: `${key.slice(5).replace(/\.(nam|json)$/i, '')}.nam` },
+    gone: c.mine && (() => {
+      delete captures[key];
+      if (rig.amp === key) { rig.amp = 'a2'; draw(); commit(); }
+      if (box) box.ask('DELETE', `/captures?key=${encodeURIComponent(key)}`); else store.run('captures', 'readwrite', t => t.delete(key)).catch(() => {});
+      history = history.filter(h => JSON.parse(h).amp !== key);
+      $('undo').disabled = !history.length;
+      openAmps(false);
+    }),
+  });
   $('ampsize').hidden = !find(AMP) || groupOf(rig.amp) !== group || !hasSizes(rig.amp);
   $('ampsize').textContent = `Use the ${rig.light ? 'full' : 'light'} version of ${captures[rig.amp].name}`;
   if (group === 'Yours') {

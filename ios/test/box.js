@@ -37,11 +37,12 @@ const server = http.createServer(async (ask, answer) => {
   if (pathname === '/outputs') return say(200, 'application/json', '[{"id":"main","name":"a stand-in","kind":"wired","current":true}]');
   if (pathname === '/phones/add') return say(200, 'text/plain', '');
   if (pathname === '/amps/twin.json' && ask.method === 'GET') return say(200, 'application/json', '{}');
+  if (pathname === '/captures' && ask.method === 'GET') return answer.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment' }).end('{}');
   if ((pathname === '/captures' || pathname === '/amps/twin.json') && ask.method === 'POST') {
     for await (const _ of ask);
     const key = searchParams.get('key') ?? 'amp:twin';
     if (key.includes('bad')) return say(422, 'text/plain', 'it is not a capture.');
-    captures = [...captures.filter(c => c.key !== key), { key, mine: true, name: key, sizes: false }];
+    captures = [...captures.filter(c => c.key !== key), { key, mine: true, name: key.replace(/^file:|\.nam$/g, ''), about: 'Loaded on the box', sizes: false }];
     for (const phone of phones) send(phone, 1, JSON.stringify({ captures }));
     return say(200, 'text/plain', '');
   }

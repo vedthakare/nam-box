@@ -50,6 +50,7 @@ jobs:
           test "$(sed -n '/Cable out/,$p' box.log | grep -cE 'ASK link .*"set":\[2,0,')" -gt 0
           test "$(sed -n '/Cable in/,$p' box.log | grep -cE 'ASK cable .*"set":\[2,0,')" -gt 0
           grep 'POST /amps/twin.json' box.log
+          grep 'GET /captures?key=file%3AOut' box.log
           grep 'POST /captures?key=file%3AMy%20amp%20%26%20cab.nam' box.log
           ! grep WRONG box.log
       - name: Keep the screenshots
