@@ -51,7 +51,8 @@ final class BoxFinder {
         ?? [Address("10.42.0.1"), Address("nam-box.local")]
     private let airTunnel = Tunnel(port: 31416), cableTunnel = Tunnel(port: 31418)
     private let air: Line, plug: Line
-    private var airPort: UInt16?, cablePort: UInt16?
+    private var airPort: UInt16?
+    private var cablePort: UInt16?
     private var trying = false // whether `air` is at work
 
     init() {
